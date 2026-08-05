@@ -1,0 +1,688 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Player from './components/Player'
+import Sequenza from './components/Sequenza'
+import Referto from './components/Referto'
+import Tela, { disegnaTutto } from './components/Tela'
+import Tecnica from './components/Tecnica'
+import {
+  provaNuova,
+  rigeneraStruttura,
+  nomeProva,
+  STILI,
+  VASCHE,
+  DISTANZE
+} from './lib/prove'
+import { frequenzaDaCicli } from './lib/calcoli'
+import { valoreMisura, calcolaScala } from './lib/geometria'
+import { etichettaVista } from './lib/protocolli'
+import {
+  apriVideo,
+  daInput,
+  daInputJson,
+  salvaAnalisi,
+  apriAnalisi,
+  supportaFileSystem
+} from './lib/file'
+
+export default function App() {
+  const [prova, setProva] = useState(provaNuova)
+  const [video, setVideo] = useState(null)
+  const [t, setT] = useState(0)
+  const [durata, setDurata] = useState(0)
+  const [scheda, setScheda] = useState('segni')
+  const [markerAttivo, setMarkerAttivo] = useState(null)
+  const [avviso, setAvviso] = useState('')
+  const [scattoAttivo, setScattoAttivo] = useState(null)
+  const [strumento, setStrumento] = useState(null)
+  const [riquadro, setRiquadro] = useState({ width: 1, height: 1 })
+
+  const videoRef = useRef(null)
+  const vaiA = useRef(null)
+  const inputVideo = useRef(null)
+  const inputJson = useRef(null)
+
+  const prossimo = useMemo(
+    () => prova.marker.find(m => m.t == null) || null,
+    [prova.marker]
+  )
+
+  const vascaCorrente = useMemo(() => {
+    const fatti = prova.marker.filter(m => m.t != null)
+    if (!fatti.length) return 1
+    return fatti[fatti.length - 1].vasca
+  }, [prova.marker])
+
+  const messaggio = (testo) => {
+    setAvviso(testo)
+    setTimeout(() => setAvviso(''), 2600)
+  }
+
+  // ---- apertura video --------------------------------------------------
+
+  const apri = useCallback(async () => {
+    try {
+      if (supportaFileSystem) {
+        const v = await apriVideo()
+        if (v) {
+          setVideo(v)
+          setProva(p => ({ ...p, videoNome: v.file.name }))
+          return
+        }
+      }
+      inputVideo.current?.click()
+    } catch (e) {
+      if (e && e.name !== 'AbortError') inputVideo.current?.click()
+    }
+  }, [])
+
+  const daFileVideo = (e) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    const v = daInput(f)
+    setVideo(v)
+    setProva(p => ({ ...p, videoNome: f.name }))
+  }
+
+  // ---- marker ----------------------------------------------------------
+
+  const timbra = useCallback(() => {
+    if (!prossimo) return
+    const id = prossimo.id
+    setProva(p => ({
+      ...p,
+      marker: p.marker.map(m => (m.id === id ? { ...m, t } : m))
+    }))
+    setMarkerAttivo(id)
+  }, [prossimo, t])
+
+  const pulisci = (id) => {
+    setProva(p => ({
+      ...p,
+      marker: p.marker.map(m => (m.id === id ? { ...m, t: null } : m))
+    }))
+  }
+
+  const spostaAttivo = useCallback((fotogrammi) => {
+    if (!markerAttivo) return false
+    setProva(p => ({
+      ...p,
+      marker: p.marker.map(m =>
+        m.id === markerAttivo && m.t != null
+          ? { ...m, t: Math.max(0, m.t + fotogrammi / p.fps) }
+          : m
+      )
+    }))
+    return true
+  }, [markerAttivo])
+
+  const rottura = (muro) => {
+    setProva(p => ({
+      ...p,
+      rotture: p.rotture.map(r => (r.muro === muro ? { ...r, t } : r))
+    }))
+  }
+
+  const rotturaProssima = useCallback(() => {
+    const r = prova.rotture.find(x => x.t == null)
+    if (!r) return
+    rottura(r.muro)
+    messaggio(`Rottura ${r.etichetta} segnata`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prova.rotture, t])
+
+  const distanzaRottura = (muro, valore) => {
+    setProva(p => ({
+      ...p,
+      rotture: p.rotture.map(r => (r.muro === muro ? { ...r, distanza: valore } : r))
+    }))
+  }
+
+  // ---- bracciate e frequenza ------------------------------------------
+
+  const bracciate = (n, valore) => {
+    setProva(p => ({
+      ...p,
+      vasche: p.vasche.map(v => (v.n === n ? { ...v, bracciate: valore } : v))
+    }))
+  }
+
+  const contaBracciata = useCallback(() => {
+    const n = vascaCorrente
+    setProva(p => ({
+      ...p,
+      vasche: p.vasche.map(v =>
+        v.n === n ? { ...v, bracciate: (v.bracciate ?? 0) + 1 } : v
+      )
+    }))
+  }, [vascaCorrente])
+
+  const srBattuta = (n) => {
+    setProva(p => ({
+      ...p,
+      vasche: p.vasche.map(v => {
+        if (v.n !== n) return v
+        if (v.srT0 == null) return { ...v, srT0: t }
+        const sr = frequenzaDaCicli(v.srT0, t, v.srCicli)
+        return { ...v, sr: sr ?? v.sr, srT0: null }
+      })
+    }))
+  }
+
+  // ---- tastiera --------------------------------------------------------
+
+  useEffect(() => {
+    const suTasto = (e) => {
+      const dentroUnCampo =
+        e.target.tagName === 'INPUT' ||
+        e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT'
+      if (dentroUnCampo) return
+
+      const passo = (n) => {
+        if (e.shiftKey && spostaAttivo(n)) return
+        if (vaiA.current) vaiA.current(t + n / prova.fps)
+      }
+
+      if (e.code === 'Space') { e.preventDefault(); timbra(); return }
+      if (e.code === 'ArrowLeft') { e.preventDefault(); passo(e.altKey ? -10 : -1); return }
+      if (e.code === 'ArrowRight') { e.preventDefault(); passo(e.altKey ? 10 : 1); return }
+      if (e.key === 'b' || e.key === 'B') { e.preventDefault(); contaBracciata(); return }
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotturaProssima() }
+    }
+    window.addEventListener('keydown', suTasto)
+    return () => window.removeEventListener('keydown', suTasto)
+  }, [timbra, spostaAttivo, contaBracciata, rotturaProssima, t, prova.fps])
+
+  // ---- analisi tecnica -------------------------------------------------
+
+  const scatto = prova.scatti?.find(s => s.id === scattoAttivo) || null
+
+  const scala = useMemo(() => {
+    if (!scatto?.calibrazione) return null
+    return calcolaScala(scatto.calibrazione, riquadro.width, riquadro.height)
+  }, [scatto, riquadro])
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    const misura = () => {
+      const r = v.getBoundingClientRect()
+      if (r.width && r.height) setRiquadro({ width: r.width, height: r.height })
+    }
+    misura()
+    const ro = new ResizeObserver(misura)
+    ro.observe(v)
+    return () => ro.disconnect()
+  }, [video])
+
+  const nuovoScatto = () => {
+    const id = `s${Date.now()}`
+    const nuovo = {
+      id,
+      t,
+      vista: 'lat_sub',
+      calibrazione: { punti: null, metri: 2.5 },
+      misure: []
+    }
+    setProva(p => ({ ...p, scatti: [...(p.scatti || []), nuovo] }))
+    setScattoAttivo(id)
+    setScheda('tecnica')
+    videoRef.current?.pause()
+  }
+
+  const selezionaScatto = (id) => {
+    setScattoAttivo(id)
+    setStrumento(null)
+    const s = prova.scatti.find(x => x.id === id)
+    if (s && vaiA.current) vaiA.current(s.t)
+  }
+
+  const cancellaScatto = (id) => {
+    setProva(p => ({ ...p, scatti: p.scatti.filter(s => s.id !== id) }))
+    if (scattoAttivo === id) { setScattoAttivo(null); setStrumento(null) }
+  }
+
+  const cambiaVista = (id, vista) => {
+    setProva(p => ({
+      ...p,
+      scatti: p.scatti.map(s => (s.id === id ? { ...s, vista } : s))
+    }))
+    setStrumento(null)
+  }
+
+  const arma = (voce) => {
+    if (strumento && strumento.misuraId === voce.id && strumento.tipo === voce.tipo) {
+      setStrumento(null)
+      return
+    }
+    setStrumento({ tipo: voce.tipo, misuraId: voce.id, nome: voce.nome, unita: voce.unita })
+  }
+
+  const completaMisura = ({ punti, valore }) => {
+    if (!scatto || !strumento) return
+    const nuova = {
+      id: `m${Date.now()}`,
+      misuraId: strumento.misuraId,
+      nome: strumento.nome,
+      tipo: strumento.tipo,
+      unita: strumento.unita,
+      punti,
+      valore
+    }
+    setProva(p => ({
+      ...p,
+      scatti: p.scatti.map(s =>
+        s.id !== scatto.id
+          ? s
+          : {
+              ...s,
+              misure: [
+                ...s.misure.filter(m => !(m.misuraId && m.misuraId === nuova.misuraId)),
+                nuova
+              ]
+            }
+      )
+    }))
+    if (nuova.valore == null && strumento.tipo === 'distanza') {
+      messaggio('Serve la calibrazione per misurare una distanza')
+    }
+    setStrumento(null)
+  }
+
+  const cancellaMisura = (idScatto, rif, libera = false) => {
+    setProva(p => ({
+      ...p,
+      scatti: p.scatti.map(s =>
+        s.id !== idScatto
+          ? s
+          : {
+              ...s,
+              misure: s.misure.filter(m => (libera ? m.id !== rif : m.misuraId !== rif))
+            }
+      )
+    }))
+  }
+
+  const calibra = () => {
+    if (strumento?.tipo === 'calibrazione') { setStrumento(null); return }
+    setStrumento({ tipo: 'calibrazione', misuraId: null, nome: 'Calibrazione' })
+  }
+
+  const completaCalibrazione = (punti) => {
+    if (!scatto) return
+    setProva(p => ({
+      ...p,
+      scatti: p.scatti.map(s =>
+        s.id === scatto.id
+          ? { ...s, calibrazione: { ...s.calibrazione, punti } }
+          : s
+      )
+    }))
+    setStrumento(null)
+    messaggio('Calibrato: ora le distanze escono in metri')
+  }
+
+  const metriCalibrazione = (id, metri) => {
+    setProva(p => ({
+      ...p,
+      scatti: p.scatti.map(s =>
+        s.id === id ? { ...s, calibrazione: { ...s.calibrazione, metri } } : s
+      )
+    }))
+  }
+
+  // Ricalcola le distanze quando cambia la calibrazione
+  useEffect(() => {
+    if (!scatto) return
+    const daRifare = scatto.misure.filter(
+      m => m.tipo === 'distanza' && ((m.valore == null && scala) || (m.valore != null && !scala))
+    )
+    if (!daRifare.length) return
+    setProva(p => ({
+      ...p,
+      scatti: p.scatti.map(s =>
+        s.id !== scatto.id
+          ? s
+          : {
+              ...s,
+              misure: s.misure.map(m =>
+                m.tipo !== 'distanza'
+                  ? m
+                  : {
+                      ...m,
+                      valore: valoreMisura(m.tipo, m.punti, riquadro.width, riquadro.height, scala)
+                    }
+              )
+            }
+      )
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scala])
+
+  const esportaImmagine = (id) => {
+    const s = prova.scatti.find(x => x.id === id)
+    const v = videoRef.current
+    if (!s || !v || !v.videoWidth) return
+    const c = document.createElement('canvas')
+    c.width = v.videoWidth
+    c.height = v.videoHeight
+    const g = c.getContext('2d')
+    g.drawImage(v, 0, 0, c.width, c.height)
+    const k = Math.max(1, c.width / 900)
+    disegnaTutto(g, { width: c.width, height: c.height }, s.misure, s.calibrazione, k)
+
+    // riga di intestazione in basso
+    const h = 34 * k
+    g.fillStyle = 'rgba(11,17,22,0.82)'
+    g.fillRect(0, c.height - h, c.width, h)
+    g.fillStyle = '#e6edf2'
+    g.font = `600 ${15 * k}px system-ui, sans-serif`
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillText(
+      `${prova.atleta || 'Atleta'} · ${etichettaVista(s.vista)} · ${prova.data}`,
+      12 * k,
+      c.height - h / 2
+    )
+    g.textAlign = 'right'
+    g.fillStyle = '#f5a524'
+    g.fillText('InnSyn', c.width - 12 * k, c.height - h / 2)
+
+    c.toBlob(b => {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(b)
+      a.download = `${(prova.atleta || 'atleta').toLowerCase().replace(/\s+/g, '-')}-${s.vista}-${Math.round(s.t * 100)}.png`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+    }, 'image/png')
+  }
+
+  // ---- salvataggio -----------------------------------------------------
+
+  const salva = async () => {
+    const esito = await salvaAnalisi(prova)
+    if (esito.ok) {
+      messaggio(
+        esito.modo === 'disco'
+          ? 'Analisi salvata accanto al video'
+          : 'Analisi scaricata nella cartella dei download'
+      )
+    }
+  }
+
+  const carica = async () => {
+    try {
+      if (supportaFileSystem) {
+        const p = await apriAnalisi()
+        if (p) {
+          setProva({ ...p, scatti: p.scatti || [] })
+          setMarkerAttivo(null)
+          setScattoAttivo(null)
+          messaggio('Analisi caricata')
+          return
+        }
+      }
+      inputJson.current?.click()
+    } catch (e) {
+      if (e && e.name !== 'AbortError') inputJson.current?.click()
+    }
+  }
+
+  const daFileJson = async (e) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    const letto = await daInputJson(f)
+    setProva({ ...letto, scatti: letto.scatti || [] })
+    setMarkerAttivo(null)
+    setScattoAttivo(null)
+    messaggio('Analisi caricata')
+  }
+
+  // ---- interfaccia -----------------------------------------------------
+
+  return (
+    <div className="app">
+      <div className="barra">
+        <div className="logo">Inn<b>Syn</b></div>
+        <span className="titolo-prova">
+          {prova.atleta ? `${prova.atleta} · ` : ''}{nomeProva(prova)}
+          {prova.videoNome ? ` · ${prova.videoNome}` : ''}
+        </span>
+        <div className="spinta" />
+        {avviso && <span className="titolo-prova" style={{ color: 'var(--menta)' }}>{avviso}</span>}
+        <button className="b" onClick={carica}>Apri analisi</button>
+        <button className="b" onClick={salva}>Salva analisi</button>
+      </div>
+
+      <div className="corpo">
+        <div className="sinistra">
+          <Player
+            sorgente={video?.url}
+            fps={prova.fps}
+            onFps={(f) => setProva(p => ({ ...p, fps: f }))}
+            tempoCorrente={t}
+            onTempo={setT}
+            durata={durata}
+            onDurata={setDurata}
+            marker={prova.marker}
+            rotture={prova.rotture}
+            markerAttivo={markerAttivo}
+            onCercaTempo={vaiA}
+            onApri={apri}
+            videoRef={videoRef}
+          >
+            {scheda === 'tecnica' && scatto && (
+              <>
+                <Tela
+                  videoRef={videoRef}
+                  attiva
+                  strumento={strumento}
+                  annotazioni={scatto.misure}
+                  calibrazione={scatto.calibrazione}
+                  scala={scala}
+                  onCompleta={completaMisura}
+                  onCompletaCalibrazione={completaCalibrazione}
+                />
+                <div className="striscia-scatto">
+                  <b>{etichettaVista(scatto.vista)}</b>
+                  <span className="num">{scatto.t.toFixed(2)} s</span>
+                  {strumento && <span>· {strumento.nome}: clicca i punti</span>}
+                  {strumento && <button onClick={() => setStrumento(null)}>annulla</button>}
+                </div>
+              </>
+            )}
+          </Player>
+        </div>
+
+        <div className="destra">
+          <div className="schede">
+            <button className={scheda === 'prova' ? 'on' : ''} onClick={() => setScheda('prova')}>
+              Prova
+            </button>
+            <button className={scheda === 'segni' ? 'on' : ''} onClick={() => setScheda('segni')}>
+              Segni
+            </button>
+            <button className={scheda === 'tecnica' ? 'on' : ''} onClick={() => setScheda('tecnica')}>
+              Tecnica
+            </button>
+            <button className={scheda === 'referto' ? 'on' : ''} onClick={() => setScheda('referto')}>
+              Referto
+            </button>
+          </div>
+
+          {scheda === 'prova' && (
+            <SchedaProva prova={prova} setProva={setProva} />
+          )}
+
+          {scheda === 'segni' && (
+            <Sequenza
+              prova={prova}
+              prossimo={prossimo}
+              markerAttivo={markerAttivo}
+              onSelezionaMarker={setMarkerAttivo}
+              onTimbra={timbra}
+              onPulisci={pulisci}
+              onVaiA={(x) => vaiA.current && vaiA.current(x)}
+              onRottura={rottura}
+              onDistanzaRottura={distanzaRottura}
+              onBracciate={bracciate}
+              onSrBattuta={srBattuta}
+              vascaCorrente={vascaCorrente}
+            />
+          )}
+
+          {scheda === 'tecnica' && (
+            <Tecnica
+              prova={prova}
+              scattoAttivo={scattoAttivo}
+              onNuovoScatto={nuovoScatto}
+              onSelezionaScatto={selezionaScatto}
+              onCancellaScatto={cancellaScatto}
+              onCambiaVista={cambiaVista}
+              onArma={arma}
+              strumento={strumento}
+              onCancellaMisura={cancellaMisura}
+              onCalibra={calibra}
+              onMetriCalibrazione={metriCalibrazione}
+              onEsportaImmagine={esportaImmagine}
+              haVideo={!!video}
+            />
+          )}
+
+          {scheda === 'referto' && <Referto prova={prova} />}
+        </div>
+      </div>
+
+      <input
+        ref={inputVideo}
+        type="file"
+        accept="video/*"
+        style={{ display: 'none' }}
+        onChange={daFileVideo}
+      />
+      <input
+        ref={inputJson}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        onChange={daFileJson}
+      />
+    </div>
+  )
+}
+
+function SchedaProva({ prova, setProva }) {
+  const cambia = (k, v) => setProva(p => ({ ...p, [k]: v }))
+
+  const cambiaStruttura = (distanza, vasca) => {
+    if (
+      prova.marker.some(m => m.t != null) &&
+      !confirm('Cambiare distanza o vasca azzera i segni già presi. Procedo?')
+    ) return
+    setProva(p => rigeneraStruttura(p, distanza, vasca))
+  }
+
+  return (
+    <div className="pannello">
+      <div className="gruppo">
+        <h3>Chi e cosa</h3>
+        <div className="campi">
+          <div className="campo">
+            <label>Atleta</label>
+            <input
+              className="i"
+              value={prova.atleta}
+              onChange={(e) => cambia('atleta', e.target.value)}
+              placeholder="Cognome Nome"
+            />
+          </div>
+          <div className="due">
+            <div className="campo">
+              <label>Data</label>
+              <input
+                className="i"
+                value={prova.data}
+                onChange={(e) => cambia('data', e.target.value)}
+                placeholder="gg.mm.aaaa"
+              />
+            </div>
+            <div className="campo">
+              <label>Luogo</label>
+              <input
+                className="i"
+                value={prova.luogo}
+                onChange={(e) => cambia('luogo', e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="gruppo">
+        <h3>Prova</h3>
+        <div className="campi">
+          <div className="campo">
+            <label>Stile</label>
+            <select
+              className="s"
+              value={prova.stile}
+              onChange={(e) => cambia('stile', e.target.value)}
+            >
+              {STILI.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
+            </select>
+          </div>
+          <div className="due">
+            <div className="campo">
+              <label>Distanza</label>
+              <select
+                className="s"
+                value={prova.distanza}
+                onChange={(e) => cambiaStruttura(Number(e.target.value), prova.vasca)}
+              >
+                {DISTANZE.map(d => <option key={d} value={d}>{d} m</option>)}
+              </select>
+            </div>
+            <div className="campo">
+              <label>Vasca</label>
+              <select
+                className="s"
+                value={prova.vasca}
+                onChange={(e) => cambiaStruttura(prova.distanza, Number(e.target.value))}
+              >
+                {VASCHE.map(v => <option key={v.id} value={v.id}>{v.sigla}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="campo">
+            <label>Note</label>
+            <input
+              className="i"
+              value={prova.note}
+              onChange={(e) => cambia('note', e.target.value)}
+              placeholder="Allenamento, gara, condizioni…"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="gruppo">
+        <h3>Come si lavora</h3>
+        <p className="nota">
+          Prima passata: metti la velocità a 0,5× e batti <kbd>spazio</kbd> a
+          ogni passaggio, senza fermarti. L'app ti dice sempre qual è il
+          prossimo segno.
+        </p>
+        <p className="nota">
+          Seconda passata: clicca un segno nella lista, ti porta lì. Con
+          <kbd>shift</kbd> + <kbd>←</kbd><kbd>→</kbd> lo sposti di un
+          fotogramma alla volta. Rifinisci solo i muri e le rotture: gli altri
+          passaggi non cambiano il referto in modo sensibile.
+        </p>
+        <p className="nota">
+          Il video non lascia mai il tuo dispositivo. Il salvataggio produce un
+          file .json leggero da tenere accanto al video.
+        </p>
+      </div>
+    </div>
+  )
+}
