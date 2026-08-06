@@ -1,4 +1,5 @@
 import {
+  normalizza,
   riepilogo,
   tabellaMarker,
   tabellaVasche,
@@ -11,7 +12,8 @@ import { tempo, num } from '../lib/formato'
 import { nomeProva } from '../lib/prove'
 import { etichettaVista } from '../lib/protocolli'
 
-export default function Referto({ prova }) {
+export default function Referto({ prova: grezza }) {
+  const prova = normalizza(grezza)
   const r = riepilogo(prova)
   const passaggi = tabellaMarker(prova)
   const vasche = tabellaVasche(prova)

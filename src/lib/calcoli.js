@@ -2,6 +2,20 @@
 // Niente qui è stimato: se un marker manca, il valore risulta null e
 // l'interfaccia lo lascia vuoto invece di inventarlo.
 
+// L'inizio del taglio è lo zero della gara. Prima di qualsiasi conto
+// riportiamo i tempi lì: il video può cominciare quando gli pare.
+export function normalizza(prova) {
+  const z = prova.taglio?.inizio || 0
+  if (!z) return prova
+  const giu = t => (t == null ? null : t - z)
+  return {
+    ...prova,
+    marker: prova.marker.map(m => ({ ...m, t: giu(m.t) })),
+    rotture: prova.rotture.map(r => ({ ...r, t: giu(r.t) })),
+    scatti: (prova.scatti || []).map(s => ({ ...s, t: giu(s.t) }))
+  }
+}
+
 export function tempoA(marker, metri) {
   const m = marker.find(x => x.metri === metri)
   return m && m.t != null ? m.t : null

@@ -12,7 +12,8 @@ export default function Sequenza({
   onDistanzaRottura,
   onBracciate,
   onSrBattuta,
-  vascaCorrente
+  vascaCorrente,
+  zero = 0
 }) {
   return (
     <div className="pannello">
@@ -52,7 +53,7 @@ export default function Sequenza({
             >
               <span className="nome">{m.etichetta}</span>
               <span className={'t' + (m.t == null ? ' vuoto' : '')}>
-                {m.t == null ? '· · ·' : tempo(m.t)}
+                {m.t == null ? '· · ·' : tempo(m.t - zero)}
               </span>
               <button
                 className="x"
@@ -89,7 +90,7 @@ export default function Sequenza({
                 onClick={() => r.t != null && onVaiA(r.t)}
                 style={{ cursor: r.t != null ? 'pointer' : 'default' }}
               >
-                {r.t == null ? '· · ·' : tempo(r.t)}
+                {r.t == null ? '· · ·' : tempo(r.t - zero)}
               </span>
               <button className="x" onClick={() => onRottura(r.muro)} title="Timbra qui la rottura">
                 ⌖

@@ -4,6 +4,7 @@ import Sequenza from './components/Sequenza'
 import Referto from './components/Referto'
 import Tela, { disegnaTutto } from './components/Tela'
 import Tecnica from './components/Tecnica'
+import Ritaglio from './components/Ritaglio'
 import {
   provaNuova,
   rigeneraStruttura,
@@ -35,6 +36,7 @@ export default function App() {
   const [scattoAttivo, setScattoAttivo] = useState(null)
   const [strumento, setStrumento] = useState(null)
   const [riquadro, setRiquadro] = useState({ width: 1, height: 1 })
+  const [ritaglioAperto, setRitaglioAperto] = useState(false)
 
   const videoRef = useRef(null)
   const vaiA = useRef(null)
@@ -187,7 +189,9 @@ export default function App() {
       if (e.code === 'ArrowLeft') { e.preventDefault(); passo(e.altKey ? -10 : -1); return }
       if (e.code === 'ArrowRight') { e.preventDefault(); passo(e.altKey ? 10 : 1); return }
       if (e.key === 'b' || e.key === 'B') { e.preventDefault(); contaBracciata(); return }
-      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotturaProssima() }
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotturaProssima(); return }
+      if (e.key === '[') { e.preventDefault(); setProva(p => ({ ...p, taglio: { ...p.taglio, inizio: t } })); return }
+      if (e.key === ']') { e.preventDefault(); setProva(p => ({ ...p, taglio: { ...p.taglio, fine: t } })) }
     }
     window.addEventListener('keydown', suTasto)
     return () => window.removeEventListener('keydown', suTasto)
@@ -214,6 +218,51 @@ export default function App() {
     ro.observe(v)
     return () => ro.disconnect()
   }, [video])
+
+  const impostaTaglio = (taglio) => setProva(p => ({ ...p, taglio }))
+
+  // Dopo un ritaglio preciso il nuovo file parte dallo zero della gara,
+  // quindi i segni vanno riportati indietro: l'analisi resta valida sul clip.
+  const dopoRitaglio = (modo) => {
+    setRitaglioAperto(false)
+    if (modo === 'preciso') {
+      const z = prova.taglio?.inizio || 0
+      if (z > 0) {
+        const giu = (x) => (x == null ? null : Math.max(0, x - z))
+        setProva(p => ({
+          ...p,
+          marker: p.marker.map(m => ({ ...m, t: giu(m.t) })),
+          rotture: p.rotture.map(r => ({ ...r, t: giu(r.t) })),
+          scatti: (p.scatti || []).map(s => ({ ...s, t: giu(s.t) })),
+          taglio: { inizio: 0, fine: p.taglio?.fine != null ? p.taglio.fine - z : null }
+        }))
+      }
+      messaggio('Spezzone salvato: i segni ora valgono sul clip nuovo')
+    } else {
+      messaggio('Spezzone salvato')
+    }
+  }
+
+  // Crea il fermo immagine se non c'è e arma subito lo strumento:
+  // un clic solo invece di tre.
+  const armaSubito = (voce) => {
+    if (!video) return
+    if (!scatto) {
+      const id = `s${Date.now()}`
+      setProva(p => ({
+        ...p,
+        scatti: [
+          ...(p.scatti || []),
+          { id, t, vista: 'lat_sub', calibrazione: { punti: null, metri: 2.5 }, misure: [] }
+        ]
+      }))
+      setScattoAttivo(id)
+      videoRef.current?.pause()
+      setStrumento({ tipo: voce.tipo, misuraId: voce.id, nome: voce.nome, unita: voce.unita })
+      return
+    }
+    arma(voce)
+  }
 
   const nuovoScatto = () => {
     const id = `s${Date.now()}`
@@ -415,7 +464,7 @@ export default function App() {
       if (supportaFileSystem) {
         const p = await apriAnalisi()
         if (p) {
-          setProva({ ...p, scatti: p.scatti || [] })
+          setProva({ ...p, scatti: p.scatti || [], taglio: p.taglio || { inizio: 0, fine: null } })
           setMarkerAttivo(null)
           setScattoAttivo(null)
           messaggio('Analisi caricata')
@@ -432,7 +481,7 @@ export default function App() {
     const f = e.target.files?.[0]
     if (!f) return
     const letto = await daInputJson(f)
-    setProva({ ...letto, scatti: letto.scatti || [] })
+    setProva({ ...letto, scatti: letto.scatti || [], taglio: letto.taglio || { inizio: 0, fine: null } })
     setMarkerAttivo(null)
     setScattoAttivo(null)
     messaggio('Analisi caricata')
@@ -450,6 +499,14 @@ export default function App() {
         </span>
         <div className="spinta" />
         {avviso && <span className="titolo-prova" style={{ color: 'var(--menta)' }}>{avviso}</span>}
+        <button
+          className="b"
+          onClick={() => setRitaglioAperto(true)}
+          disabled={!video || (prova.taglio?.inizio || 0) === 0 && prova.taglio?.fine == null}
+          title="Salva solo il pezzo compreso nel taglio come file nuovo"
+        >
+          Ritaglia
+        </button>
         <button className="b" onClick={carica}>Apri analisi</button>
         <button className="b" onClick={salva}>Salva analisi</button>
       </div>
@@ -470,7 +527,33 @@ export default function App() {
             onCercaTempo={vaiA}
             onApri={apri}
             videoRef={videoRef}
+            taglio={prova.taglio || { inizio: 0, fine: null }}
+            onTaglio={impostaTaglio}
           >
+            {scheda === 'tecnica' && video && (
+              <div className="attrezzi">
+                {[
+                  { id: null, tipo: 'angolo3', nome: 'Angolo', unita: '°', testo: 'Angolo' },
+                  { id: null, tipo: 'orizzontale', nome: 'Inclinazione', unita: '°', testo: 'Inclinazione' },
+                  { id: null, tipo: 'distanza', nome: 'Distanza', unita: 'm', testo: 'Distanza' }
+                ].map(v => (
+                  <button
+                    key={v.tipo}
+                    className={strumento?.tipo === v.tipo && !strumento.misuraId ? 'on' : ''}
+                    onClick={() => armaSubito(v)}
+                  >
+                    {v.testo}
+                  </button>
+                ))}
+                <button
+                  className={strumento?.tipo === 'calibrazione' ? 'on' : ''}
+                  onClick={() => (scatto ? calibra() : armaSubito({ id: null, tipo: 'calibrazione', nome: 'Calibrazione' }))}
+                >
+                  Calibra
+                </button>
+              </div>
+            )}
+
             {scheda === 'tecnica' && scatto && (
               <>
                 <Tela
@@ -528,6 +611,7 @@ export default function App() {
               onBracciate={bracciate}
               onSrBattuta={srBattuta}
               vascaCorrente={vascaCorrente}
+              zero={prova.taglio?.inizio || 0}
             />
           )}
 
@@ -552,6 +636,17 @@ export default function App() {
           {scheda === 'referto' && <Referto prova={prova} />}
         </div>
       </div>
+
+      {ritaglioAperto && video && (
+        <Ritaglio
+          prova={prova}
+          file={video.file}
+          taglio={prova.taglio || { inizio: 0, fine: null }}
+          durata={durata}
+          onChiudi={() => setRitaglioAperto(false)}
+          onFatto={dopoRitaglio}
+        />
+      )}
 
       <input
         ref={inputVideo}

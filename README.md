@@ -1,4 +1,4 @@
-# InnSyn v0.2.0
+# InnSyn v0.4.0
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
@@ -18,23 +18,78 @@ versione non tocca Supabase.
 **Il fatto che l'app stia su Vercel non significa che i video ci finiscano
 sopra.** Su Vercel c'è solo il codice. I file restano sul tuo disco.
 
+## Il taglio: dove comincia la gara
+
+Il video quasi mai parte esattamente allo sparo. Porta il cursore sullo
+start e premi **⇤ inizio** (o <kbd>[</kbd>): quel punto diventa lo **zero
+della gara**. Tutti i tempi si contano da lì, non dall'inizio del file.
+**fine ⇥** (o <kbd>]</kbd>) chiude il pezzo utile; fuori dal taglio il video
+non va.
+
+Non è un taglio distruttivo: il file non viene toccato, si sposta solo il
+punto da cui si conta.
+
+## Ritagliare lo spezzone
+
+Con il taglio impostato, il bottone **Ritaglia** in alto salva quel pezzo
+come file nuovo. L'originale non si tocca. Tutto avviene dentro il browser:
+ffmpeg è compilato in WebAssembly e lavora sulla tua macchina, il video non
+esce dal computer.
+
+Due modalità, e la differenza è reale:
+
+**Veloce, senza ricodifica** — copia i flussi così come sono. Qualità
+identica, pochi secondi anche su file grossi. Il limite: il taglio può
+cadere solo su un fotogramma chiave, quindi il clip può cominciare **fino a
+un paio di secondi prima** del punto scelto. Per archiviare e condividere è
+la scelta giusta.
+
+**Preciso, con ricodifica** — parte esattamente dal fotogramma scelto.
+Impiega più o meno quanto dura il clip e ricomprime l'immagine. Dopo un
+ritaglio preciso l'app **riporta indietro tutti i segni**, così l'analisi
+che hai già fatto resta valida sul clip nuovo: il file diventa davvero
+pronto all'uso.
+
+La prima volta il browser scarica il motore di ritaglio (una quarantina di
+megabyte), poi resta in cache. Su iPad e iPhone non è affidabile: il motore
+del browser esaurisce la memoria. Fallo dal PC.
+
+## Come si mette un marker
+
+Ci sono due tipi di marker e non vanno confusi.
+
+**Marker di tempo (race analysis)** — scheda **Segni**. Non si mettono
+"sul" video: si timbra l'istante in cui il nuotatore passa un riferimento.
+<kbd>spazio</kbd> e via.
+
+**Marker tecnici (motion analysis)** — scheda **Tecnica**. Questi sì che
+stanno sul video. Con un video aperto compare in alto a destra la barra
+**Angolo · Inclinazione · Distanza · Calibra**. Clicchi lo strumento, poi
+clicchi i punti direttamente sull'immagine: tre punti per un angolo, due per
+il resto. Il fermo immagine si crea da solo al primo strumento che scegli.
+
+Se invece vuoi seguire il protocollo, clicca la voce nell'elenco a destra
+(es. "Ginocchio nel richiamo"): arma lo strumento giusto e ti dice su quale
+fotogramma fermarti.
+
 ## Come si lavora una gara
 
-1. **Prova** — atleta, data, stile, distanza, vasca. L'app genera da sola
+1. **Taglio** — porta il cursore sullo start e premi ⇤ inizio.
+2. **Prova** — atleta, data, stile, distanza, vasca. L'app genera da sola
    la sequenza dei passaggi: per la vasca lunga sono 15, 25, 35, 45, muro,
    e così per ogni vasca.
-2. **Apri un video** e imposta gli fps reali del file (60, 120, 240 se hai
+3. **Apri un video** e imposta gli fps reali del file (60, 120, 240 se hai
    girato in slow motion).
-3. **Prima passata** a 0,5×: batti <kbd>spazio</kbd> a ogni passaggio senza
+4. **Prima passata** a 0,5×: batti <kbd>spazio</kbd> a ogni passaggio senza
    fermarti. Il pannello ti dice sempre qual è il prossimo segno.
-4. **Seconda passata**: clicca un segno nella lista per tornarci sopra, poi
+5. **Seconda passata**: clicca un segno nella lista per tornarci sopra, poi
    <kbd>shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> per spostarlo di un
    fotogramma. Rifinisci i muri e le rotture, il resto non sposta il referto.
-5. **Rotture**: <kbd>R</kbd> timbra la prossima; la distanza stimata la
+6. **Rotture**: <kbd>R</kbd> timbra la prossima; la distanza stimata la
    scrivi a mano in metri.
-6. **Frequenza**: nella riga della vasca, "batti" all'inizio di un ciclo e
+7. **Frequenza**: nella riga della vasca, "batti" all'inizio di un ciclo e
    "chiudi" dopo tre cicli. Da qui esce la DPS.
-7. **Referto**: tutto calcolato. "Stampa il referto" produce un PDF.
+8. **Referto**: tutto calcolato. "Stampa il referto" produce un PDF.
 
 ## Scorciatoie
 
@@ -46,6 +101,8 @@ sopra.** Su Vercel c'è solo il codice. I file restano sul tuo disco.
 | <kbd>shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> | sposta il segno selezionato |
 | <kbd>B</kbd> | una bracciata sulla vasca in corso |
 | <kbd>R</kbd> | timbra la prossima rottura |
+| <kbd>[</kbd> | segna qui lo start della gara |
+| <kbd>]</kbd> | segna qui la fine |
 
 ## Cosa calcola
 
@@ -89,6 +146,7 @@ vedere all'atleta a bordo vasca.
 
 ## Cosa NON c'è ancora
 
+- Ricompressione per alleggerire un file senza tagliarlo
 - Confronto affiancato e sincronizzato di due video
 - Storico dell'atleta e collegamento a CorsiaPro
 - Esportazione del video (non del fotogramma) con i disegni impressi

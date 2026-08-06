@@ -586,3 +586,158 @@ kbd {
   color: #5f7482;
   margin-top: 2px;
 }
+
+/* ---------- taglio: fuori dal pezzo utile ---------- */
+
+.acqua .fuori {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  background: rgba(11, 17, 22, 0.72);
+  pointer-events: none;
+}
+
+.acqua .maniglia {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  background: var(--menta);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.taglio-comandi {
+  display: flex;
+  gap: 6px;
+  padding-left: 10px;
+  margin-left: 4px;
+  border-left: 1px solid var(--line);
+}
+
+/* ---------- barra strumenti sopra il video ---------- */
+
+.attrezzi {
+  position: absolute;
+  z-index: 5;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  gap: 4px;
+  background: rgba(11, 17, 22, 0.88);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 4px;
+  backdrop-filter: blur(3px);
+}
+
+.attrezzi button {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 6px 10px;
+  color: var(--muto);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.attrezzi button:hover { color: var(--testo); border-color: var(--line); }
+
+.attrezzi button.on {
+  background: var(--ambra);
+  border-color: var(--ambra);
+  color: #1a1206;
+  font-weight: 600;
+}
+
+/* ---------- finestra di ritaglio ---------- */
+
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(4, 8, 11, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(2px);
+}
+
+.finestra {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.finestra h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.scelte { display: grid; gap: 8px; margin: 14px 0; }
+
+.scelta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 11px 12px;
+  cursor: pointer;
+  background: var(--surface-2);
+}
+
+.scelta.on { border-color: var(--ambra); }
+.scelta input { margin-top: 3px; accent-color: var(--ambra); }
+.scelta b { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 3px; }
+
+.scelta span {
+  display: block;
+  color: var(--muto);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.avanzamento {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muto);
+}
+
+.avanzamento .barra {
+  flex: 1;
+  height: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.avanzamento .barra i {
+  display: block;
+  height: 100%;
+  background: var(--ambra);
+  transition: width 0.2s;
+}
+
+.allarme {
+  color: #ffc48a;
+  background: rgba(245, 165, 36, 0.09);
+  border: 1px solid var(--ambra-scuro);
+  border-radius: var(--r);
+  padding: 9px 11px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin: 12px 0 0;
+}

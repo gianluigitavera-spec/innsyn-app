@@ -6,6 +6,8 @@ const VELOCITA = [0.1, 0.25, 0.5, 1]
 export default function Player({
   videoRef,
   children,
+  taglio,
+  onTaglio,
   sorgente,
   fps,
   onFps,
@@ -66,6 +68,22 @@ export default function Player({
     }
   }, [onCercaTempo])
 
+  // Il video non esce mai dal taglio: fuori da lì non c'è gara
+  useEffect(() => {
+    const v = ref.current
+    if (!v || !taglio) return
+    const controlla = () => {
+      if (taglio.fine != null && v.currentTime > taglio.fine) {
+        v.pause()
+        v.currentTime = taglio.fine
+      } else if (v.currentTime < taglio.inizio - 0.001) {
+        v.currentTime = taglio.inizio
+      }
+    }
+    v.addEventListener('timeupdate', controlla)
+    return () => v.removeEventListener('timeupdate', controlla)
+  }, [taglio, ref])
+
   const passo = (n) => {
     const v = ref.current
     if (!v) return
@@ -80,8 +98,9 @@ export default function Player({
     else v.pause()
   }
 
-  const t = tempoParti(tempoCorrente)
-  const frame = Math.round(tempoCorrente * fps)
+  const zero = taglio?.inizio || 0
+  const t = tempoParti(tempoCorrente - zero)
+  const frame = Math.round((tempoCorrente - zero) * fps)
 
   return (
     <>
@@ -104,6 +123,7 @@ export default function Player({
       </div>
 
       <LineaAcqua
+        taglio={taglio}
         durata={durata}
         tempoCorrente={tempoCorrente}
         marker={marker}
@@ -150,6 +170,34 @@ export default function Player({
           />
         </div>
 
+        <div className="taglio-comandi">
+          <button
+            className="b"
+            onClick={() => onTaglio({ ...taglio, inizio: tempoCorrente })}
+            disabled={!sorgente}
+            title="Lo start della gara: da qui parte il cronometro"
+          >
+            ⇤ inizio
+          </button>
+          <button
+            className="b"
+            onClick={() => onTaglio({ ...taglio, fine: tempoCorrente })}
+            disabled={!sorgente}
+            title="Fine del pezzo utile"
+          >
+            fine ⇥
+          </button>
+          {(zero > 0 || taglio?.fine != null) && (
+            <button
+              className="b"
+              onClick={() => onTaglio({ inizio: 0, fine: null })}
+              title="Togli il taglio"
+            >
+              ↺
+            </button>
+          )}
+        </div>
+
         <div className="spinta">
           <button className="b" onClick={onApri}>Cambia video</button>
         </div>
@@ -158,7 +206,7 @@ export default function Player({
   )
 }
 
-function LineaAcqua({ durata, tempoCorrente, marker, rotture, markerAttivo, onVai }) {
+function LineaAcqua({ taglio, durata, tempoCorrente, marker, rotture, markerAttivo, onVai }) {
   const ref = useRef(null)
   const pct = (t) => (durata ? Math.max(0, Math.min(100, (t / durata) * 100)) : 0)
 
@@ -172,6 +220,21 @@ function LineaAcqua({ durata, tempoCorrente, marker, rotture, markerAttivo, onVa
 
   return (
     <div className="acqua" ref={ref} onPointerDown={clic} title="Clicca per spostarti nel video">
+      {taglio && taglio.inizio > 0 && (
+        <div className="fuori" style={{ left: 0, width: `${pct(taglio.inizio)}%` }} />
+      )}
+      {taglio && taglio.fine != null && (
+        <div
+          className="fuori"
+          style={{ left: `${pct(taglio.fine)}%`, right: 0, width: 'auto' }}
+        />
+      )}
+      {taglio && taglio.inizio > 0 && (
+        <div className="maniglia" style={{ left: `${pct(taglio.inizio)}%` }} title="Start della gara" />
+      )}
+      {taglio && taglio.fine != null && (
+        <div className="maniglia" style={{ left: `${pct(taglio.fine)}%` }} title="Fine" />
+      )}
       {marker.filter(m => m.t != null).map(m => (
         <div
           key={m.id}

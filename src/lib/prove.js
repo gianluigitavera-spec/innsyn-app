@@ -116,7 +116,8 @@ export function provaNuova() {
     marker: generaMarker(distanza, vasca),
     rotture: generaRotture(distanza, vasca),
     vasche: generaVasche(distanza, vasca),
-    scatti: []
+    scatti: [],
+    taglio: { inizio: 0, fine: null }
   }
 }
 
