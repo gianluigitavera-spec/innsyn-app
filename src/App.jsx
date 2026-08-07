@@ -5,6 +5,8 @@ import Referto from './components/Referto'
 import Tela, { disegnaTutto } from './components/Tela'
 import Tecnica from './components/Tecnica'
 import Ritaglio from './components/Ritaglio'
+import Traccia from './components/Traccia'
+import Confronto from './components/Confronto'
 import {
   provaNuova,
   rigeneraStruttura,
@@ -15,6 +17,7 @@ import {
 } from './lib/prove'
 import { frequenzaDaCicli } from './lib/calcoli'
 import { valoreMisura, calcolaScala } from './lib/geometria'
+import { insegui as inseguiPunti } from './lib/inseguimento'
 import { etichettaVista } from './lib/protocolli'
 import {
   apriVideo,
@@ -37,6 +40,11 @@ export default function App() {
   const [strumento, setStrumento] = useState(null)
   const [riquadro, setRiquadro] = useState({ width: 1, height: 1 })
   const [ritaglioAperto, setRitaglioAperto] = useState(false)
+  const [tracciaAttiva, setTracciaAttiva] = useState(null)
+  const [inseguendo, setInseguendo] = useState(false)
+  const [avanzamentoTraccia, setAvanzamentoTraccia] = useState(0)
+  const [durataInseguimento, setDurataInseguimento] = useState(2)
+  const fermaInseguimento = useRef(false)
 
   const videoRef = useRef(null)
   const vaiA = useRef(null)
@@ -53,6 +61,10 @@ export default function App() {
     if (!fatti.length) return 1
     return fatti[fatti.length - 1].vasca
   }, [prova.marker])
+
+  // Uno strumento armato non deve sopravvivere al cambio di scheda: restava
+  // attivo e i clic sul video non producevano niente, senza spiegazione.
+  useEffect(() => { setStrumento(null) }, [scheda])
 
   const messaggio = (testo) => {
     setAvviso(testo)
@@ -185,7 +197,13 @@ export default function App() {
         if (vaiA.current) vaiA.current(t + n / prova.fps)
       }
 
-      if (e.code === 'Space') { e.preventDefault(); timbra(); return }
+      // Timbra solo dove ha senso: sulle altre schede la barra spaziatrice
+      // metteva segni senza che te ne accorgessi.
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (scheda === 'segni') timbra()
+        return
+      }
       if (e.code === 'ArrowLeft') { e.preventDefault(); passo(e.altKey ? -10 : -1); return }
       if (e.code === 'ArrowRight') { e.preventDefault(); passo(e.altKey ? 10 : 1); return }
       if (e.key === 'b' || e.key === 'B') { e.preventDefault(); contaBracciata(); return }
@@ -308,7 +326,13 @@ export default function App() {
   }
 
   const completaMisura = ({ punti, valore }) => {
-    if (!scatto || !strumento) return
+    if (!strumento) return
+    if (strumento.traccia) {
+      if (strumento.correzioneDi) salvaCorrezione(punti)
+      else creaTracciaConPunti(punti)
+      return
+    }
+    if (!scatto) return
     const nuova = {
       id: `m${Date.now()}`,
       misuraId: strumento.misuraId,
@@ -408,10 +432,22 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scala])
 
-  const esportaImmagine = (id) => {
+  const esportaImmagine = async (id) => {
     const s = prova.scatti.find(x => x.id === id)
     const v = videoRef.current
     if (!s || !v || !v.videoWidth) return
+
+    // Il fotogramma da esportare è quello dello scatto, non quello dove ti
+    // trovi adesso: se nel frattempo hai mosso il video, esportavi un'altra cosa.
+    if (Math.abs(v.currentTime - s.t) > 0.005) {
+      v.pause()
+      await new Promise(ok => {
+        const fatto = () => { v.removeEventListener('seeked', fatto); ok() }
+        v.addEventListener('seeked', fatto)
+        v.currentTime = s.t
+      })
+    }
+
     const c = document.createElement('canvas')
     c.width = v.videoWidth
     c.height = v.videoHeight
@@ -446,6 +482,165 @@ export default function App() {
     }, 'image/png')
   }
 
+  // ---- inseguimento degli angoli ---------------------------------------
+
+  const traccia = (prova.tracce || []).find(x => x.id === tracciaAttiva) || null
+
+  // I punti da mostrare sul video: quelli inseguiti al fotogramma corrente
+  const puntiVivi = useMemo(() => {
+    if (scheda !== 'traccia' || !traccia?.fotogrammi?.length) return null
+    let vicino = traccia.fotogrammi[0]
+    let dist = Math.abs(vicino.t - t)
+    for (const f of traccia.fotogrammi) {
+      const d = Math.abs(f.t - t)
+      if (d < dist) { dist = d; vicino = f }
+    }
+    if (dist > 0.5) return null
+    const i = traccia.fotogrammi.indexOf(vicino)
+    const v = traccia.valori?.[i]
+    return [{
+      id: 'viva',
+      tipo: traccia.tipo,
+      nome: traccia.nome,
+      unita: '°',
+      punti: vicino.punti,
+      viva: true,
+      valore: v?.valore ?? null,
+      incerto: Math.min(...(vicino.punteggi || [1])) < 0.55
+    }]
+  }, [scheda, traccia, t])
+
+  const nuovaTraccia = (tipo) => {
+    if (!video) return
+    setStrumento({
+      tipo,
+      misuraId: null,
+      traccia: true,
+      nome: tipo === 'angolo3' ? 'Angolo' : 'Inclinazione'
+    })
+  }
+
+  const creaTracciaConPunti = (punti) => {
+    const id = `tr${Date.now()}`
+    const nuova = {
+      id,
+      nome: `${strumento.nome} · ${t.toFixed(2)} s`,
+      tipo: strumento.tipo,
+      da: t,
+      punti,
+      fotogrammi: [],
+      valori: [],
+      correzione: null
+    }
+    setProva(p => ({ ...p, tracce: [...(p.tracce || []), nuova] }))
+    setTracciaAttiva(id)
+    setStrumento(null)
+  }
+
+  const cancellaTraccia = (id) => {
+    setProva(p => ({ ...p, tracce: (p.tracce || []).filter(x => x.id !== id) }))
+    if (tracciaAttiva === id) setTracciaAttiva(null)
+  }
+
+  const eseguiInseguimento = async (id, daTempo, puntiPartenza, tieniPrima = false) => {
+    const v = videoRef.current
+    if (!v || !v.videoWidth) return
+    setInseguendo(true)
+    setAvanzamentoTraccia(0)
+    fermaInseguimento.current = false
+    const tornaA = v.currentTime
+    try {
+      const fine = Math.min(
+        daTempo + durataInseguimento,
+        prova.taglio?.fine ?? v.duration
+      )
+      const fotogrammi = await inseguiPunti({
+        video: v,
+        fps: prova.fps,
+        da: daTempo,
+        a: fine,
+        puntiIniziali: puntiPartenza,
+        onAvanzamento: setAvanzamentoTraccia,
+        fermato: () => fermaInseguimento.current
+      })
+
+      setProva(p => ({
+        ...p,
+        tracce: p.tracce.map(x => {
+          if (x.id !== id) return x
+          const prima = tieniPrima
+            ? (x.fotogrammi || []).filter(f => f.t < daTempo - 1e-6)
+            : []
+          const tutti = [...prima, ...fotogrammi]
+          const valori = tutti.map(f => ({
+            t: f.t,
+            valore: valoreMisura(x.tipo, f.punti, riquadro.width, riquadro.height, null)
+          }))
+          return { ...x, fotogrammi: tutti, valori, correzione: null }
+        })
+      }))
+      messaggio('Inseguimento fatto')
+    } catch (e) {
+      messaggio('Inseguimento non riuscito')
+      console.error(e)
+    } finally {
+      setInseguendo(false)
+      if (vaiA.current) vaiA.current(tornaA)
+    }
+  }
+
+  const avviaInseguimento = (id) => {
+    const tr = prova.tracce.find(x => x.id === id)
+    if (tr) eseguiInseguimento(id, tr.da, tr.punti, false)
+  }
+
+  const correggiTraccia = (id) => {
+    const tr = prova.tracce.find(x => x.id === id)
+    if (!tr) return
+    setStrumento({
+      tipo: tr.tipo,
+      misuraId: null,
+      traccia: true,
+      correzioneDi: id,
+      nome: 'Correzione'
+    })
+  }
+
+  const salvaCorrezione = (punti) => {
+    const id = strumento.correzioneDi
+    setProva(p => ({
+      ...p,
+      tracce: p.tracce.map(x => (x.id === id ? { ...x, correzione: { t, punti } } : x))
+    }))
+    setStrumento(null)
+    messaggio('Punti corretti: ora premi "Riprendi da qui"')
+  }
+
+  const riprendiTraccia = (id) => {
+    const tr = prova.tracce.find(x => x.id === id)
+    if (!tr?.correzione) return
+    eseguiInseguimento(id, tr.correzione.t, tr.correzione.punti, true)
+  }
+
+  const esportaCsv = (id) => {
+    const tr = prova.tracce.find(x => x.id === id)
+    if (!tr) return
+    const zero = prova.taglio?.inizio || 0
+    const righe = [
+      'tempo_s;valore_gradi;affidabilita',
+      ...tr.valori.map((v, i) => {
+        const p = Math.min(...(tr.fotogrammi[i]?.punteggi || [1]))
+        return `${(v.t - zero).toFixed(3)};${v.valore == null ? '' : v.valore.toFixed(2)};${p.toFixed(3)}`
+      })
+    ].join('\n')
+    const blob = new Blob([righe], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `${(prova.atleta || 'atleta').toLowerCase().replace(/\s+/g, '-')}-${tr.tipo}-${Math.round(tr.da * 100)}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+  }
+
   // ---- salvataggio -----------------------------------------------------
 
   const salva = async () => {
@@ -464,7 +659,7 @@ export default function App() {
       if (supportaFileSystem) {
         const p = await apriAnalisi()
         if (p) {
-          setProva({ ...p, scatti: p.scatti || [], taglio: p.taglio || { inizio: 0, fine: null } })
+          setProva({ ...p, scatti: p.scatti || [], tracce: p.tracce || [], confronto: p.confronto || undefined, taglio: p.taglio || { inizio: 0, fine: null } })
           setMarkerAttivo(null)
           setScattoAttivo(null)
           messaggio('Analisi caricata')
@@ -481,7 +676,7 @@ export default function App() {
     const f = e.target.files?.[0]
     if (!f) return
     const letto = await daInputJson(f)
-    setProva({ ...letto, scatti: letto.scatti || [], taglio: letto.taglio || { inizio: 0, fine: null } })
+    setProva({ ...letto, scatti: letto.scatti || [], tracce: letto.tracce || [], confronto: letto.confronto || undefined, taglio: letto.taglio || { inizio: 0, fine: null } })
     setMarkerAttivo(null)
     setScattoAttivo(null)
     messaggio('Analisi caricata')
@@ -513,6 +708,16 @@ export default function App() {
 
       <div className="corpo">
         <div className="sinistra">
+          {scheda === 'confronto' && (
+            <Confronto
+              prova={prova}
+              setProva={setProva}
+              videoA={video}
+              onApriA={apri}
+            />
+          )}
+
+          <div className="pila" style={{ display: scheda === 'confronto' ? 'none' : 'flex' }}>
           <Player
             sorgente={video?.url}
             fps={prova.fps}
@@ -535,7 +740,8 @@ export default function App() {
                 {[
                   { id: null, tipo: 'angolo3', nome: 'Angolo', unita: '°', testo: 'Angolo' },
                   { id: null, tipo: 'orizzontale', nome: 'Inclinazione', unita: '°', testo: 'Inclinazione' },
-                  { id: null, tipo: 'distanza', nome: 'Distanza', unita: 'm', testo: 'Distanza' }
+                  { id: null, tipo: 'distanza', nome: 'Distanza', unita: 'm', testo: 'Distanza' },
+                  { id: null, tipo: 'freccia', nome: 'Freccia', unita: '', testo: 'Freccia' }
                 ].map(v => (
                   <button
                     key={v.tipo}
@@ -552,6 +758,19 @@ export default function App() {
                   Calibra
                 </button>
               </div>
+            )}
+
+            {scheda === 'traccia' && video && (
+              <Tela
+                videoRef={videoRef}
+                attiva
+                strumento={strumento}
+                annotazioni={puntiVivi || []}
+                calibrazione={null}
+                scala={null}
+                onCompleta={completaMisura}
+                onCompletaCalibrazione={() => {}}
+              />
             )}
 
             {scheda === 'tecnica' && scatto && (
@@ -575,6 +794,7 @@ export default function App() {
               </>
             )}
           </Player>
+          </div>
         </div>
 
         <div className="destra">
@@ -587,6 +807,12 @@ export default function App() {
             </button>
             <button className={scheda === 'tecnica' ? 'on' : ''} onClick={() => setScheda('tecnica')}>
               Tecnica
+            </button>
+            <button className={scheda === 'traccia' ? 'on' : ''} onClick={() => setScheda('traccia')}>
+              Traccia
+            </button>
+            <button className={scheda === 'confronto' ? 'on' : ''} onClick={() => setScheda('confronto')}>
+              Confronto
             </button>
             <button className={scheda === 'referto' ? 'on' : ''} onClick={() => setScheda('referto')}>
               Referto
@@ -631,6 +857,69 @@ export default function App() {
               onEsportaImmagine={esportaImmagine}
               haVideo={!!video}
             />
+          )}
+
+          {scheda === 'traccia' && (
+            <Traccia
+              prova={prova}
+              tracciaAttiva={tracciaAttiva}
+              onSeleziona={setTracciaAttiva}
+              onNuova={nuovaTraccia}
+              onCancella={cancellaTraccia}
+              onInsegui={avviaInseguimento}
+              onCorreggi={correggiTraccia}
+              onRiprendi={riprendiTraccia}
+              onEsportaCsv={esportaCsv}
+              strumento={strumento}
+              inCorso={inseguendo}
+              avanzamento={avanzamentoTraccia}
+              durataInseguimento={durataInseguimento}
+              onDurataInseguimento={setDurataInseguimento}
+              tempoCorrente={t}
+              onVaiA={(x) => vaiA.current && vaiA.current(x)}
+              haVideo={!!video}
+            />
+          )}
+
+          {scheda === 'confronto' && (
+            <div className="pannello">
+              <div className="prossimo">
+                <div className="etichetta">Confronto</div>
+                <div className="valore">Due clip, un solo comando</div>
+                <div className="aiuto">
+                  Il confronto vive del punto di sincronismo. Due partenze non
+                  si allineano sul tempo del file: si allineano sull'evento.
+                </div>
+              </div>
+              <div className="gruppo">
+                <h3>Come si fa</h3>
+                <p className="nota" style={{ marginTop: 0 }}>
+                  1. Apri la clip A e la clip B. Se le due prove stanno nello
+                  stesso file, premi "Usa lo stesso video": lavori sulla stessa
+                  ripresa in due punti diversi.
+                </p>
+                <p className="nota">
+                  2. Porta ciascuna clip sull'evento comune — il distacco dei
+                  piedi dal blocco, il tocco al muro, l'ingresso della mano — e
+                  premi "sincronizza qui" su entrambe.
+                </p>
+                <p className="nota">
+                  3. Premi "agganciate": da lì in poi un solo comando muove
+                  tutte e due, fotogramma per fotogramma, sempre allineate
+                  sull'evento.
+                </p>
+                <p className="nota">
+                  4. Misura su una o sull'altra: clicchi la meta per renderla
+                  attiva, poi lo strumento. Ogni lato ha la sua calibrazione,
+                  perché la camera non era nello stesso punto.
+                </p>
+                <p className="nota">
+                  "Esporta il confronto" salva l'immagine affiancata con i
+                  disegni e la riga di separazione: è quella che mandi
+                  all'atleta.
+                </p>
+              </div>
+            </div>
           )}
 
           {scheda === 'referto' && <Referto prova={prova} />}

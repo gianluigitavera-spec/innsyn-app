@@ -36,6 +36,7 @@ export function valoreMisura(tipo, punti, larghezza, altezza, scala) {
   const p = punti.map(x => aPixel(x, larghezza, altezza))
   if (tipo === 'angolo3' && p.length === 3) return angolo3(p[0], p[1], p[2])
   if (tipo === 'orizzontale' && p.length === 2) return angoloOrizzontale(p[0], p[1])
+  if (tipo === 'freccia') return null
   if (tipo === 'distanza' && p.length === 2) {
     if (!scala) return null
     return distanzaPx(p[0], p[1]) * scala
@@ -45,6 +46,7 @@ export function valoreMisura(tipo, punti, larghezza, altezza, scala) {
 
 export function puntiRichiesti(tipo) {
   if (tipo === 'angolo3') return 3
+  if (tipo === 'freccia') return 2
   if (tipo === 'linea') return 2
   return 2
 }

@@ -190,6 +190,12 @@ export default function Tecnica({
               >
                 Distanza
               </button>
+              <button
+                className={'b' + (strumento?.tipo === 'freccia' && !strumento.misuraId ? ' attivo' : '')}
+                onClick={() => onArma({ id: null, tipo: 'freccia', nome: 'Freccia', unita: '' })}
+              >
+                Freccia
+              </button>
             </div>
             {scatto.misure.filter(m => !m.misuraId).length > 0 && (
               <table className="t" style={{ marginTop: 10 }}>

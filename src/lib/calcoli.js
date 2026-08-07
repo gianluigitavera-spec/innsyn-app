@@ -56,20 +56,20 @@ export function tabellaMarker(prova) {
 
 // Parziali per vasca.
 export function tabellaVasche(prova) {
-  const out = []
-  let prevT = 0
-  for (const v of prova.vasche) {
+  // Il parziale si misura sempre dal muro precedente, mai da "l'ultimo tempo
+  // che avevo". Se un muro non è stato timbrato il parziale resta vuoto:
+  // meglio un buco dichiarato che un numero sbagliato che sembra giusto.
+  return prova.vasche.map(v => {
+    const tPrec = v.da === 0 ? 0 : tempoA(prova.marker, v.da)
     const t = tempoA(prova.marker, v.a)
-    const split = t == null ? null : t - prevT
-    out.push({
+    const split = delta(tPrec, t)
+    return {
       ...v,
       split,
       cumulativo: t,
       ms: velocita(prova.vasca, split)
-    })
-    if (t != null) prevT = t
-  }
-  return out
+    }
+  })
 }
 
 // Scomposizione tecnica di ogni vasca:
@@ -79,7 +79,6 @@ export function tabellaVasche(prova) {
 export function tabellaFreeSwim(prova) {
   const out = []
   const L = prova.vasca
-  let prevT = 0
 
   for (const v of prova.vasche) {
     const tMuroPrec = v.da === 0 ? 0 : tempoA(prova.marker, v.da)
@@ -87,7 +86,7 @@ export function tabellaFreeSwim(prova) {
     const tFine = tempoA(prova.marker, v.a)
     const t5 = tempoA(prova.marker, v.a - 5)
 
-    const split = tFine == null ? null : tFine - prevT
+    const split = delta(tMuroPrec, tFine)
     const segIniziale = delta(tMuroPrec, t15)          // 15 m
     const segFinale = delta(t5, tFine)                 // 5 m (se il marker a -5 esiste)
     const skills = segIniziale == null || segFinale == null ? null : segIniziale + segFinale
@@ -106,7 +105,6 @@ export function tabellaFreeSwim(prova) {
       metriFree,
       freeMs: velocita(metriFree, free)
     })
-    if (tFine != null) prevT = tFine
   }
   return out
 }

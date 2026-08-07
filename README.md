@@ -1,4 +1,4 @@
-# InnSyn v0.4.0
+# InnSyn v0.7.1
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
@@ -17,6 +17,28 @@ versione non tocca Supabase.
 
 **Il fatto che l'app stia su Vercel non significa che i video ci finiscano
 sopra.** Su Vercel c'è solo il codice. I file restano sul tuo disco.
+
+## Installarla sul telefono
+
+InnSyn è una PWA: si installa dal browser, senza store.
+
+**iPhone e iPad** — apri il sito, tasto Condividi, "Aggiungi a Home".
+Compare l'icona come una qualsiasi app, a tutto schermo, senza la barra del
+browser.
+
+**Android** — Chrome propone da solo "Installa app", oppure menu ⋮ →
+Installa.
+
+**PC Windows** — nella barra degli indirizzi di Chrome compare l'icona di
+installazione a destra.
+
+Una volta installata parte anche **senza rete**: il guscio dell'app resta in
+cache. Restano fuori due cose che la rete la vogliono per forza: il motore
+di ritaglio la prima volta che lo usi, e nient'altro. I video sono file
+locali, non passano mai dalla rete.
+
+Sul telefono ha senso per marcare e mostrare a bordo vasca. Il ritaglio e
+l'esportazione restano lavoro da PC.
 
 ## Il taglio: dove comincia la gara
 
@@ -140,12 +162,97 @@ controllati o dalla pratica di campo. Non sono soglie: servono a orientarsi,
 non a promuovere o bocciare. Il riferimento vero, fra due stagioni, saranno i
 tuoi dati.
 
+**Strumenti liberi:** angolo, inclinazione, distanza e freccia.
+
 **Esportazione.** "Esporta il fermo immagine" produce un PNG col fotogramma
 e i disegni impressi, intestato con atleta, vista e data. È quello che fai
 vedere all'atleta a bordo vasca.
 
+## L'angolo nel tempo (scheda Traccia)
+
+Un angolo su un fotogramma è un numero. Un angolo lungo un ciclo è un
+segnale: ti dice il massimo, il minimo, l'escursione e **quando** succedono.
+È anche la forma in cui la letteratura misura le cose che contano — per la
+subacquea il predittore più forte della velocità è l'escursione massima di
+flessione-estensione del ginocchio, non un valore isolato.
+
+**Come si usa.** Fermati sul fotogramma di partenza, premi "Nuovo angolo" e
+clicca i tre punti (il vertice per secondo). Scegli per quanti secondi
+inseguire e premi Insegui: l'app decodifica un fotogramma alla volta e segue
+i punti da sola. Ne esce la curva, con massimo, minimo ed escursione.
+
+**Come funziona sotto.** Attorno a ogni punto si ritaglia una finestrella di
+immagine e nel fotogramma dopo si cerca dove somiglia di più, con la
+correlazione incrociata normalizzata — che regge i cambi di luce, continui
+in acqua. La posizione prevista tiene conto della velocità del punto, così
+una mano veloce non scappa dalla finestra di ricerca.
+
+**Il modello di riferimento resta quello di partenza.** Aggiornarlo a ogni
+fotogramma sembra sensato ma raddoppia la deriva: misurato, l'errore passa
+da 0,75 a 1,71 pixel. Si riaggancia solo quando la somiglianza cala davvero.
+
+**La correzione è parte del metodo, non un ripiego.** In acqua il punto
+prima o poi scappa. I fotogrammi in cui l'inseguimento è incerto sono segnati
+in rosso sulla curva e i punti diventano rossi sul video: vai lì, riclicca i
+punti giusti e premi "Riprendi da qui". Quello che c'è prima resta buono.
+
+**Non si inseguono le distanze**, solo gli angoli. Con la camera che segue il
+nuotatore la scala cambia a ogni fotogramma, e una distanza inseguita
+sarebbe un numero senza significato.
+
+La curva si esporta in CSV: tempo, valore, affidabilità.
+
+## Confronto fra due clip
+
+Due partenze, due virate, o la stessa nuotata a distanza di mesi, affiancate
+o una sopra l'altra.
+
+**Tutto sta nel punto di sincronismo.** Due partenze non si allineano sul
+tempo del file: si allineano sull'**evento** — il distacco dei piedi dal
+blocco, il tocco al muro, l'ingresso della mano. Porti ciascuna clip su
+quell'istante, premi "sincronizza qui" su entrambe, poi "agganciate": da lì
+un solo comando muove tutte e due, fotogramma per fotogramma, sempre allineate.
+
+Gli orologi delle due clip segnano lo stesso valore, che è zero sull'evento.
+Così "a +0,40 s dallo stacco" vuol dire la stessa cosa su entrambe.
+
+Se le due prove stanno nello stesso file, "Usa lo stesso video": lavori sulla
+stessa ripresa in due punti diversi.
+
+**Ogni lato ha la sua calibrazione**, perché la camera non era nello stesso
+posto e la scala non è la stessa.
+
+"Esporta il confronto" salva l'immagine affiancata con i disegni e la riga di
+separazione.
+
+## Correzioni della 0.7.1
+
+- **Parziali sbagliati in silenzio.** Se un muro non veniva timbrato, la
+  vasca successiva sommava due vasche e mostrava un numero plausibile ma
+  falso. Ora il parziale si misura sempre dal muro precedente e, se manca,
+  resta vuoto.
+- **Il taglio impediva di tornare indietro.** Da fermo il cursore veniva
+  ributtato in avanti, quindi non si poteva più spostare lo start prima del
+  punto già scelto. Ora il vincolo vale solo durante la riproduzione.
+- **La barra spaziatrice timbrava ovunque.** Anche stando su Tecnica o
+  Confronto metteva segni di gara senza avvisare. Ora funziona solo sulla
+  scheda Segni.
+- **Esportazione del fermo immagine.** Usava il fotogramma corrente invece di
+  quello dello scatto: se avevi mosso il video, esportavi un'altra scena.
+- **Cambio scheda.** Il video ripartiva da zero perché il lettore veniva
+  smontato. E uno strumento rimasto armato faceva clic che non producevano
+  nulla, senza spiegazione.
+- **Calibrazione nel confronto:** i clic si perdevano e le distanze restavano
+  senza scala.
+- **Deriva fra le due clip:** riproducendo insieme si allontanavano piano
+  piano; ora si riallineano appena lo scarto supera due fotogrammi.
+- **Inseguimento:** partiva anche col video in riproduzione, e i salti fra
+  fotogrammi si accavallavano.
+
 ## Cosa NON c'è ancora
 
+- Sovrapposizione trasparente delle due clip (il "fantasma")
+- Rilevamento automatico dei punti del corpo (in acqua non è affidabile)
 - Ricompressione per alleggerire un file senza tagliarlo
 - Confronto affiancato e sincronizzato di due video
 - Storico dell'atleta e collegamento a CorsiaPro

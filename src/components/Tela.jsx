@@ -30,6 +30,7 @@ export default function Tela({
       if (!v || !palco) return
       const rv = v.getBoundingClientRect()
       const rp = palco.getBoundingClientRect()
+      if (!rv.width || !rv.height) return   // scheda nascosta: non azzerare il riquadro
       setBox({
         left: rv.left - rp.left,
         top: rv.top - rp.top,
@@ -118,7 +119,8 @@ export function disegnaTutto(g, box, annotazioni, calibrazione, k = 1) {
       calibrazione.metri ? `${calibrazione.metri} m` : 'calibrazione', k)
   }
   for (const an of annotazioni || []) {
-    disegnaAnnotazione(g, an, box, COLORE.fatta, k)
+    const colore = an.incerto ? '#ef5350' : an.viva ? '#34d399' : COLORE.fatta
+    disegnaAnnotazione(g, an, box, colore, k)
   }
 }
 
@@ -148,6 +150,11 @@ function disegnaAnnotazione(g, an, box, colore, k = 1) {
   for (let i = 1; i < p.length; i++) g.lineTo(p[i].x, p[i].y)
   g.stroke()
   p.forEach(q => pallino(g, q, colore, k))
+
+  if (an.tipo === 'freccia' && p.length === 2) {
+    punta(g, p[0], p[1], colore, k)
+    return
+  }
 
   if (an.tipo === 'angolo3' && p.length === 3) {
     arco(g, p[0], p[1], p[2], colore, k)
@@ -182,6 +189,24 @@ function disegnaInCorso(g, punti, box, colore) {
   }
   g.setLineDash([])
   p.forEach(q => pallino(g, q, colore))
+}
+
+function punta(g, a, b, colore, k = 1) {
+  const ang = Math.atan2(b.y - a.y, b.x - a.x)
+  const L = 16 * k
+  g.strokeStyle = colore
+  g.fillStyle = colore
+  g.lineWidth = 3 * k
+  g.beginPath()
+  g.moveTo(a.x, a.y)
+  g.lineTo(b.x, b.y)
+  g.stroke()
+  g.beginPath()
+  g.moveTo(b.x, b.y)
+  g.lineTo(b.x - L * Math.cos(ang - 0.42), b.y - L * Math.sin(ang - 0.42))
+  g.lineTo(b.x - L * Math.cos(ang + 0.42), b.y - L * Math.sin(ang + 0.42))
+  g.closePath()
+  g.fill()
 }
 
 function pallino(g, p, colore, k = 1) {

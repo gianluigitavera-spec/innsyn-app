@@ -73,6 +73,9 @@ export default function Player({
     const v = ref.current
     if (!v || !taglio) return
     const controlla = () => {
+      // Solo durante la riproduzione. Da fermo devi poter andare dove vuoi,
+      // altrimenti non puoi più spostare indietro lo start della gara.
+      if (v.paused) return
       if (taglio.fine != null && v.currentTime > taglio.fine) {
         v.pause()
         v.currentTime = taglio.fine
