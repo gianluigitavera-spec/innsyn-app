@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { aPixel, valoreMisura, puntiRichiesti } from '../lib/geometria'
+import { estremiVelocita, coloreVelocita } from '../lib/traiettoria'
 
 const COLORE = {
   fatta: '#2ba3c7',
@@ -141,7 +142,55 @@ function disegnaSegmento(g, punti, box, colore, testo, k = 1) {
   if (testo) etichetta(g, (a.x + b.x) / 2, (a.y + b.y) / 2, testo, colore, k)
 }
 
+function disegnaPercorso(g, an, box, k = 1) {
+  const perc = an.percorso || []
+  if (perc.length < 2) return
+  const { min, max } = estremiVelocita(perc)
+
+  // il nastro: ogni tratto colorato dalla sua velocità
+  for (let i = 1; i < perc.length; i++) {
+    const a = px(perc[i - 1], box)
+    const b = px(perc[i], box)
+    g.strokeStyle = coloreVelocita(perc[i].v, min, max)
+    g.lineWidth = 4 * k
+    g.lineCap = 'round'
+    g.beginPath()
+    g.moveTo(a.x, a.y)
+    g.lineTo(b.x, b.y)
+    g.stroke()
+  }
+  g.lineCap = 'butt'
+
+  // assi di riferimento sul punto di partenza
+  const p0 = px(perc[0], box)
+  g.save()
+  g.setLineDash([5 * k, 5 * k])
+  g.strokeStyle = 'rgba(255,255,255,0.35)'
+  g.lineWidth = 1 * k
+  g.beginPath()
+  g.moveTo(0, p0.y); g.lineTo(box.width, p0.y)
+  g.moveTo(p0.x, 0); g.lineTo(p0.x, box.height)
+  g.stroke()
+  g.restore()
+
+  // dove sta il punto adesso
+  if (an.indiceCorrente != null && perc[an.indiceCorrente]) {
+    const q = px(perc[an.indiceCorrente], box)
+    g.fillStyle = '#ffffff'
+    g.beginPath()
+    g.arc(q.x, q.y, 5 * k, 0, Math.PI * 2)
+    g.fill()
+    g.strokeStyle = '#0b1116'
+    g.lineWidth = 2 * k
+    g.stroke()
+  }
+}
+
 function disegnaAnnotazione(g, an, box, colore, k = 1) {
+  if (an.tipo === 'traiettoria') {
+    disegnaPercorso(g, an, box, k)
+    return
+  }
   const p = an.punti.map(x => px(x, box))
   g.strokeStyle = colore
   g.lineWidth = 2 * k

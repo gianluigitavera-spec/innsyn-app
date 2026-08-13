@@ -7,6 +7,7 @@ import Tecnica from './components/Tecnica'
 import Ritaglio from './components/Ritaglio'
 import Traccia from './components/Traccia'
 import Confronto from './components/Confronto'
+import Guida from './components/Guida'
 import {
   provaNuova,
   rigeneraStruttura,
@@ -18,7 +19,8 @@ import {
 import { frequenzaDaCicli } from './lib/calcoli'
 import { valoreMisura, calcolaScala } from './lib/geometria'
 import { insegui as inseguiPunti } from './lib/inseguimento'
-import { etichettaVista } from './lib/protocolli'
+import { costruisciPercorso, liscia, statisticheTraiettoria } from './lib/traiettoria'
+import { etichettaVista, VISTE } from './lib/protocolli'
 import {
   apriVideo,
   daInput,
@@ -40,6 +42,8 @@ export default function App() {
   const [strumento, setStrumento] = useState(null)
   const [riquadro, setRiquadro] = useState({ width: 1, height: 1 })
   const [ritaglioAperto, setRitaglioAperto] = useState(false)
+  const [guidaAperta, setGuidaAperta] = useState(false)
+  const [promptInstallazione, setPromptInstallazione] = useState(null)
   const [tracciaAttiva, setTracciaAttiva] = useState(null)
   const [inseguendo, setInseguendo] = useState(false)
   const [avanzamentoTraccia, setAvanzamentoTraccia] = useState(0)
@@ -69,6 +73,33 @@ export default function App() {
   const messaggio = (testo) => {
     setAvviso(testo)
     setTimeout(() => setAvviso(''), 2600)
+  }
+
+  // Chrome offre l'installazione una sola volta: se non la si intercetta,
+  // l'occasione passa e il bottone non si può più mostrare.
+  useEffect(() => {
+    const intercetta = (e) => {
+      e.preventDefault()
+      setPromptInstallazione(e)
+    }
+    window.addEventListener('beforeinstallprompt', intercetta)
+    return () => window.removeEventListener('beforeinstallprompt', intercetta)
+  }, [])
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem('innsyn.guida.vista')) {
+        setGuidaAperta(true)
+        localStorage.setItem('innsyn.guida.vista', '1')
+      }
+    } catch (e) { /* navigazione privata: pazienza */ }
+  }, [])
+
+  const installa = async () => {
+    if (!promptInstallazione) return
+    promptInstallazione.prompt()
+    await promptInstallazione.userChoice
+    setPromptInstallazione(null)
   }
 
   // ---- apertura video --------------------------------------------------
@@ -237,6 +268,15 @@ export default function App() {
     return () => ro.disconnect()
   }, [video])
 
+  const cambiaGara = (distanza, vasca) => {
+    if (
+      prova.marker.some(m => m.t != null) &&
+      !confirm('Cambiare distanza o vasca azzera i segni già presi. Procedo?')
+    ) return
+    setProva(p => rigeneraStruttura(p, distanza, vasca))
+    setMarkerAttivo(null)
+  }
+
   const impostaTaglio = (taglio) => setProva(p => ({ ...p, taglio }))
 
   // Dopo un ritaglio preciso il nuovo file parte dallo zero della gara,
@@ -271,7 +311,7 @@ export default function App() {
         ...p,
         scatti: [
           ...(p.scatti || []),
-          { id, t, vista: 'lat_sub', calibrazione: { punti: null, metri: 2.5 }, misure: [] }
+          { id, t, vista: p.vista || 'lat_sub', calibrazione: { punti: null, metri: 2.5 }, misure: [] }
         ]
       }))
       setScattoAttivo(id)
@@ -287,7 +327,7 @@ export default function App() {
     const nuovo = {
       id,
       t,
-      vista: 'lat_sub',
+      vista: prova.vista || 'lat_sub',
       calibrazione: { punti: null, metri: 2.5 },
       misure: []
     }
@@ -497,6 +537,18 @@ export default function App() {
     }
     if (dist > 0.5) return null
     const i = traccia.fotogrammi.indexOf(vicino)
+
+    if (traccia.tipo === 'traiettoria') {
+      return [{
+        id: 'perc',
+        tipo: 'traiettoria',
+        nome: traccia.nome,
+        punti: vicino.punti,
+        percorso: traccia.percorso || [],
+        indiceCorrente: i
+      }]
+    }
+
     const v = traccia.valori?.[i]
     return [{
       id: 'viva',
@@ -512,20 +564,31 @@ export default function App() {
 
   const nuovaTraccia = (tipo) => {
     if (!video) return
-    setStrumento({
-      tipo,
-      misuraId: null,
-      traccia: true,
-      nome: tipo === 'angolo3' ? 'Angolo' : 'Inclinazione'
-    })
+    const nomi = {
+      angolo3: 'Angolo',
+      orizzontale: 'Inclinazione',
+      traiettoria: 'Traiettoria',
+      traiettoria_vasca: 'Traiettoria',
+      traiettoria_corpo: 'Traiettoria'
+    }
+    setStrumento({ tipo, misuraId: null, traccia: true, nome: nomi[tipo] || 'Traccia' })
   }
 
   const creaTracciaConPunti = (punti) => {
     const id = `tr${Date.now()}`
+    const suffisso = {
+      traiettoria_vasca: ' · vasca',
+      traiettoria_corpo: ' · nuotatore',
+      traiettoria: ' · camera'
+    }[strumento.tipo] || ''
+    const conRiferimento =
+      strumento.tipo === 'traiettoria_vasca' || strumento.tipo === 'traiettoria_corpo'
     const nuova = {
       id,
-      nome: `${strumento.nome} · ${t.toFixed(2)} s`,
-      tipo: strumento.tipo,
+      nome: `${strumento.nome}${suffisso} · ${t.toFixed(2)} s`,
+      tipo: strumento.tipo.startsWith('traiettoria') ? 'traiettoria' : strumento.tipo,
+      riferimento: strumento.tipo.replace('traiettoria_', '') || 'camera',
+      conRiferimento,
       da: t,
       punti,
       fotogrammi: [],
@@ -572,6 +635,21 @@ export default function App() {
             ? (x.fotogrammi || []).filter(f => f.t < daTempo - 1e-6)
             : []
           const tutti = [...prima, ...fotogrammi]
+
+          if (x.tipo === 'traiettoria') {
+            const percorso = liscia(
+              costruisciPercorso(tutti, { conRiferimento: x.conRiferimento, scala: x.scala || null })
+            )
+            return {
+              ...x,
+              fotogrammi: tutti,
+              percorso,
+              valori: percorso.map(p => ({ t: p.t, valore: p.v })),
+              statistiche: statisticheTraiettoria(percorso, x.scala || null),
+              correzione: null
+            }
+          }
+
           const valori = tutti.map(f => ({
             t: f.t,
             valore: valoreMisura(x.tipo, f.punti, riquadro.width, riquadro.height, null)
@@ -688,10 +766,63 @@ export default function App() {
     <div className="app">
       <div className="barra">
         <div className="logo">Inn<b>Syn</b></div>
-        <span className="titolo-prova">
-          {prova.atleta ? `${prova.atleta} · ` : ''}{nomeProva(prova)}
-          {prova.videoNome ? ` · ${prova.videoNome}` : ''}
-        </span>
+
+        <div className="scelte-alto">
+          <label>
+            <span>Stile</span>
+            <select
+              className="s"
+              value={prova.stile}
+              onChange={(e) => setProva(p => ({ ...p, stile: e.target.value }))}
+            >
+              {STILI.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            </select>
+          </label>
+
+          <label>
+            <span>Ripresa</span>
+            <select
+              className="s"
+              value={prova.vista || 'lat_sub'}
+              onChange={(e) => {
+                const vista = e.target.value
+                setProva(p => ({
+                  ...p,
+                  vista,
+                  scatti: (p.scatti || []).map(x =>
+                    x.id === scattoAttivo ? { ...x, vista } : x
+                  )
+                }))
+              }}
+            >
+              {VISTE.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              <option value="sub_libera">Partenza, virata, subacquea</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Distanza</span>
+            <select
+              className="s"
+              value={prova.distanza}
+              onChange={(e) => cambiaGara(Number(e.target.value), prova.vasca)}
+            >
+              {DISTANZE.map(d => <option key={d} value={d}>{d} m</option>)}
+            </select>
+          </label>
+
+          <label>
+            <span>Vasca</span>
+            <select
+              className="s"
+              value={prova.vasca}
+              onChange={(e) => cambiaGara(prova.distanza, Number(e.target.value))}
+            >
+              {VASCHE.map(v => <option key={v.id} value={v.id}>{v.sigla}</option>)}
+            </select>
+          </label>
+        </div>
+
         <div className="spinta" />
         {avviso && <span className="titolo-prova" style={{ color: 'var(--menta)' }}>{avviso}</span>}
         <button
@@ -702,6 +833,10 @@ export default function App() {
         >
           Ritaglia
         </button>
+        <button className="b" onClick={() => setGuidaAperta(true)} title="Come si usa">Guida</button>
+        {promptInstallazione && (
+          <button className="b forte" onClick={installa}>Installa</button>
+        )}
         <button className="b" onClick={carica}>Apri analisi</button>
         <button className="b" onClick={salva}>Salva analisi</button>
       </div>
@@ -925,6 +1060,14 @@ export default function App() {
           {scheda === 'referto' && <Referto prova={prova} />}
         </div>
       </div>
+
+      {guidaAperta && (
+        <Guida
+          onChiudi={() => setGuidaAperta(false)}
+          promptInstallazione={promptInstallazione}
+          onInstalla={installa}
+        />
+      )}
 
       {ritaglioAperto && video && (
         <Ritaglio

@@ -107,6 +107,7 @@ export function provaNuova() {
     atleta: '',
     data: oggi(),
     stile: 'ra',
+    vista: 'lat_sub',
     distanza,
     vasca,
     luogo: '',

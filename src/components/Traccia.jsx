@@ -1,5 +1,5 @@
 import { statistiche } from '../lib/inseguimento'
-import { tempo } from '../lib/formato'
+import { tempo, num } from '../lib/formato'
 
 export default function Traccia({
   prova,
@@ -54,10 +54,65 @@ export default function Traccia({
         </button>
       </div>
 
+      <div className="gruppo">
+        <h3>Traiettoria — rispetto a cosa</h3>
+        <div className="scelte">
+          <button
+            className={'scelta-riga' + (strumento?.tipo === 'traiettoria_vasca' ? ' on' : '')}
+            onClick={() => onNuova('traiettoria_vasca')}
+            disabled={!haVideo || inCorso}
+          >
+            <b>Rispetto alla vasca</b>
+            <span>
+              Clicchi la mano e poi un punto fermo in vasca. È il percorso vero
+              nell'acqua: si vede quanto la mano scivola indietro, cioè quanto
+              la presa fa presa.
+            </span>
+          </button>
+          <button
+            className={'scelta-riga' + (strumento?.tipo === 'traiettoria_corpo' ? ' on' : '')}
+            onClick={() => onNuova('traiettoria_corpo')}
+            disabled={!haVideo || inCorso}
+          >
+            <b>Rispetto al nuotatore</b>
+            <span>
+              Clicchi la mano e poi l'anca o la spalla. È la forma a S dei
+              manuali, quella che si riconosce a colpo d'occhio.
+            </span>
+          </button>
+          <button
+            className={'scelta-riga' + (strumento?.tipo === 'traiettoria' ? ' on' : '')}
+            onClick={() => onNuova('traiettoria')}
+            disabled={!haVideo || inCorso}
+          >
+            <b>Rispetto alla camera</b>
+            <span>
+              Solo con la camera immobile sul cavalletto. Con un carrello
+              spinto a mano no: la spinta non è mai uniforme e le
+              irregolarità finiscono dentro la velocità.
+            </span>
+          </button>
+        </div>
+      </div>
+
       {strumento?.traccia && (
         <p className="allarme">
-          Clicca {strumento.tipo === 'angolo3' ? 'tre punti (il vertice per secondo)' : 'due punti'} sul
-          video, poi premi Insegui.
+          {strumento.tipo === 'angolo3' && 'Clicca tre punti sul video: il vertice per secondo.'}
+          {strumento.tipo === 'orizzontale' && 'Clicca i due punti del segmento.'}
+          {strumento.tipo === 'traiettoria' && 'Clicca il punto da seguire: la mano, il piede, l\'anca.'}
+          {strumento.tipo === 'traiettoria_vasca' && (
+            <>
+              Clicca <b>prima la mano</b>, <b>poi un punto fermo in vasca</b>:
+              una piastrella, un galleggiante, il bordo.
+            </>
+          )}
+          {strumento.tipo === 'traiettoria_corpo' && (
+            <>
+              Clicca <b>prima la mano</b>, <b>poi l'anca o la spalla</b> dello
+              stesso nuotatore.
+            </>
+          )}
+          {' '}Poi premi Insegui.
         </p>
       )}
 
@@ -120,7 +175,7 @@ export default function Traccia({
           {tr.valori?.length > 0 && (
             <>
               <div className="gruppo">
-                <h3>Curva</h3>
+                <h3>{tr.tipo === 'traiettoria' ? 'Velocità nel tempo' : 'Curva'}</h3>
                 <Curva
                   valori={tr.valori}
                   punteggi={tr.fotogrammi}
@@ -130,7 +185,32 @@ export default function Traccia({
                 />
               </div>
 
-              {st && (
+              {tr.tipo === 'traiettoria' && tr.statistiche && (
+                <div className="cifre">
+                  <Cifra
+                    k="Lunghezza percorso"
+                    v={tr.statistiche.lunghezzaM ? `${num(tr.statistiche.lunghezzaM)} m` : '— m'}
+                    grande
+                  />
+                  <Cifra k="Durata" v={tempo(tr.statistiche.durata)} />
+                  <Cifra
+                    k="Velocità max"
+                    v={tr.statistiche.vMaxMs ? `${num(tr.statistiche.vMaxMs)} m/s` : '—'}
+                  />
+                  <Cifra k="a" v={tempo(tr.statistiche.tMax)} />
+                  <Cifra k="Fotogrammi" v={tr.statistiche.n} />
+                </div>
+              )}
+
+              {tr.tipo === 'traiettoria' && !tr.statistiche?.lunghezzaM && (
+                <p className="nota">
+                  Senza calibrazione il percorso si vede ma non si misura in
+                  metri: i colori restano relativi, dal tratto più lento al più
+                  veloce di questa stessa traiettoria.
+                </p>
+              )}
+
+              {tr.tipo !== 'traiettoria' && st && (
                 <div className="cifre">
                   <Cifra k="Massimo" v={`${Math.round(st.max)}°`} grande />
                   <Cifra k="a" v={tempo(st.tMax)} />

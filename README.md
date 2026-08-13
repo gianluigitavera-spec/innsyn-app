@@ -1,4 +1,4 @@
-# InnSyn v0.7.1
+# InnSyn v0.8.1
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
@@ -17,6 +17,27 @@ versione non tocca Supabase.
 
 **Il fatto che l'app stia su Vercel non significa che i video ci finiscano
 sopra.** Su Vercel c'è solo il codice. I file restano sul tuo disco.
+
+## Guida in-app
+
+Il bottone **Guida** in alto apre il tutorial: sette passi, dal taglio al
+confronto, con la spiegazione del perché di ogni cosa e non solo del come.
+Si apre da sola la prima volta. Ha una seconda scheda, "Sul telefono", con le
+istruzioni di installazione e il bottone **Installa** dove il browser lo
+permette.
+
+## I selettori in alto
+
+Due scelte comandano tutto il resto, e stanno in cima allo schermo:
+
+**Stile** (più distanza e vasca) genera la sequenza dei passaggi da timbrare.
+Cambiando distanza o vasca la sequenza si rigenera: per questo l'app chiede
+conferma se hai già timbrato qualcosa.
+
+**Ripresa** — laterale aereo, laterale subacquea, frontale subacquea — decide
+quali angoli ha senso misurare. Dalla vista frontale leggi la simmetria, da
+quella laterale la presa: sono cose diverse, e il protocollo cambia di
+conseguenza. I nuovi fermi immagine nascono già con la ripresa scelta qui.
 
 ## Installarla sul telefono
 
@@ -201,6 +222,31 @@ nuotatore la scala cambia a ogni fotogramma, e una distanza inseguita
 sarebbe un numero senza significato.
 
 La curva si esporta in CSV: tempo, valore, affidabilità.
+
+### Traiettoria: il percorso della mano
+
+Stessa macchina, un punto solo. Segui la mano (o il piede, o l'anca) e l'app
+ne disegna il **percorso colorato dalla velocità**: acqua dove è lenta, ambra
+dove accelera. Con gli assi di riferimento sul punto di partenza.
+
+**Prima di tracciare devi dichiarare rispetto a cosa guardi il percorso.**
+Non è un dettaglio tecnico: è la domanda che decide cosa stai misurando.
+
+- **Rispetto alla vasca** — clicchi la mano e poi un punto fermo (piastrella,
+  galleggiante, bordo). È il percorso vero nell'acqua: si vede quanto la mano
+  scivola indietro, cioè quanto la presa fa presa.
+- **Rispetto al nuotatore** — clicchi la mano e poi l'anca o la spalla. È la
+  forma a S dei manuali, quella che si riconosce a colpo d'occhio.
+- **Rispetto alla camera** — solo con la camera immobile sul cavalletto. Con
+  un carrello spinto a mano no: la spinta non è mai uniforme e le
+  irregolarità finiscono dentro la velocità.
+
+Verificato su una traiettoria nota con la camera in traslazione: senza il
+punto di riferimento il percorso risulta largo il doppio del vero, con il
+punto di riferimento torna esatto.
+
+Con la calibrazione escono lunghezza del percorso in metri e velocità in m/s;
+senza, i colori restano relativi a quella stessa traiettoria.
 
 ## Confronto fra due clip
 

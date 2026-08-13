@@ -47,6 +47,9 @@ export function valoreMisura(tipo, punti, larghezza, altezza, scala) {
 export function puntiRichiesti(tipo) {
   if (tipo === 'angolo3') return 3
   if (tipo === 'freccia') return 2
+  if (tipo === 'traiettoria') return 1
+  if (tipo === 'traiettoria_vasca') return 2
+  if (tipo === 'traiettoria_corpo') return 2
   if (tipo === 'linea') return 2
   return 2
 }
