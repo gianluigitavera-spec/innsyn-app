@@ -28,6 +28,12 @@ html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--bg);
+  /* Con viewport-fit=cover il contenuto passa SOTTO la barra di stato e la
+     tacca. Senza questi margini il logo finisce sotto l'orologio di sistema. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   color: var(--testo);
   font-family: var(--ui);
   font-size: 14px;
@@ -63,6 +69,30 @@ button, input, select, textarea {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
+  flex: none;
+}
+
+/* Su telefono: logo e menu su una riga, i selettori su una striscia che
+   scorre. Niente più tasti impilati a caso. */
+@media (max-width: 760px) {
+  .barra {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "logo titolo menu";
+    gap: 8px;
+    padding: 8px 10px;
+    align-items: center;
+  }
+  .barra .logo { grid-area: logo; font-size: 15px; }
+  .barra .titolo-prova {
+    grid-area: titolo;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .barra .spinta { display: none; }
+  .barra .azioni { grid-area: menu; }
 }
 
 .logo {
@@ -90,7 +120,17 @@ button, input, select, textarea {
 }
 
 @media (max-width: 1000px) {
-  .corpo { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+  .corpo {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .app { height: 100dvh; }
+  .sinistra { padding: 10px; gap: 10px; }
+  .palco { min-height: 200px; }
 }
 
 .sinistra {
@@ -112,6 +152,11 @@ button, input, select, textarea {
 
 @media (max-width: 1000px) {
   .destra { border-left: none; border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 760px) {
+  .destra { min-height: 60vh; }
+  .pannello { padding: 12px 10px 28px; overflow-y: visible; }
 }
 
 /* ---------- video ---------- */
@@ -211,6 +256,33 @@ button, input, select, textarea {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Su telefono i comandi si allineano in righe piene invece di spezzarsi
+   dove capita, e i tasti crescono abbastanza da premerli col dito bagnato. */
+@media (max-width: 760px) {
+  .comandi { gap: 6px; }
+  .comandi button.b { padding: 10px 12px; min-height: 42px; }
+
+  /* I cinque tasti di trasporto occupano una riga piena e larghezza uguale:
+     col dito bagnato serve un bersaglio prevedibile, non tasti sparsi. */
+  .comandi .trasporto {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  .comandi .trasporto button.b { padding: 10px 4px; }
+
+  .comandi .orologio { font-size: 22px; }
+  .taglio-comandi {
+    padding-left: 0;
+    margin-left: 0;
+    border-left: none;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .comandi .fps { font-size: 11px; }
 }
 
 button.b {
@@ -631,6 +703,11 @@ kbd {
   backdrop-filter: blur(3px);
 }
 
+@media (max-width: 760px) {
+  .attrezzi { right: 6px; top: 6px; gap: 2px; padding: 3px; }
+  .attrezzi button { padding: 8px 9px; font-size: 11.5px; }
+}
+
 .attrezzi button {
   background: none;
   border: 1px solid transparent;
@@ -656,6 +733,8 @@ kbd {
   position: fixed;
   inset: 0;
   z-index: 50;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
   background: rgba(4, 8, 11, 0.72);
   display: flex;
   align-items: center;
@@ -762,7 +841,14 @@ kbd {
 }
 
 /* con sei schede la barra scorre invece di comprimere le parole */
-.schede { overflow-x: auto; scrollbar-width: none; }
+.schede {
+  overflow-x: auto;
+  scrollbar-width: none;
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--surface);
+}
 .schede::-webkit-scrollbar { display: none; }
 .schede button { flex: 0 0 auto; padding: 11px 13px; font-size: 13px; white-space: nowrap; }
 
@@ -839,6 +925,21 @@ kbd {
   flex-wrap: wrap;
 }
 
+@media (max-width: 760px) {
+  .scelte-alto {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+  .scelte-alto::-webkit-scrollbar { display: none; }
+  .scelte-alto label { flex: 0 0 auto; }
+  .scelte-alto label span { display: none; }
+  .scelte-alto select { font-size: 13px; padding: 7px 8px; }
+}
+
 .scelte-alto label {
   display: flex;
   align-items: center;
@@ -911,3 +1012,66 @@ kbd {
 .scelta-riga:disabled { opacity: 0.45; cursor: default; }
 .scelta-riga b { display: block; font-size: 13px; margin-bottom: 3px; }
 .scelta-riga span { display: block; color: var(--muto); font-size: 11.5px; line-height: 1.45; }
+
+/* ---------- azioni della barra e menu file ---------- */
+
+.azioni {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.azioni .corto { display: none; }
+
+.menu-file {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.menu-file button {
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--testo);
+}
+
+.menu-file button:last-child { border-bottom: none; }
+.menu-file button:hover:not(:disabled) { background: var(--surface); color: var(--ambra); }
+.menu-file button:disabled { opacity: 0.4; cursor: default; }
+
+@media (max-width: 760px) {
+  .azioni .lungo { display: none; }
+  .azioni .corto { display: inline; font-size: 16px; line-height: 1; }
+  .azioni .b { padding: 9px 13px; min-height: 40px; }
+}
+
+/* su schermo largo il gruppo di trasporto resta una fila normale */
+.trasporto { display: flex; gap: 8px; }
+
+.secondari { display: flex; align-items: center; gap: 12px; }
+
+@media (max-width: 760px) {
+  .secondari {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 2px;
+  }
+  /* l'orologio prende la sua riga e resta il numero più grande dello schermo */
+  .comandi .orologio { width: 100%; text-align: center; }
+  .comandi .fps.num { display: none; }
+}

@@ -136,13 +136,15 @@ export default function Player({
       />
 
       <div className="comandi">
-        <button className="b" onClick={playPausa} disabled={!sorgente}>
-          {inRiproduzione ? '❚❚' : '▶'}
-        </button>
-        <button className="b" onClick={() => passo(-10)} disabled={!sorgente}>−10</button>
-        <button className="b" onClick={() => passo(-1)} disabled={!sorgente}>−1</button>
-        <button className="b" onClick={() => passo(1)} disabled={!sorgente}>+1</button>
-        <button className="b" onClick={() => passo(10)} disabled={!sorgente}>+10</button>
+        <div className="trasporto">
+          <button className="b" onClick={playPausa} disabled={!sorgente}>
+            {inRiproduzione ? '❚❚' : '▶'}
+          </button>
+          <button className="b" onClick={() => passo(-10)} disabled={!sorgente}>−10</button>
+          <button className="b" onClick={() => passo(-1)} disabled={!sorgente}>−1</button>
+          <button className="b" onClick={() => passo(1)} disabled={!sorgente}>+1</button>
+          <button className="b" onClick={() => passo(10)} disabled={!sorgente}>+10</button>
+        </div>
 
         <div className="orologio">
           {t.grande}<span className="cent">{t.piccolo}</span>
@@ -150,27 +152,29 @@ export default function Player({
 
         <span className="fps num">f {frame}</span>
 
-        <div className="fps">
-          velocità
-          <select
-            className="s"
-            value={velocita}
-            onChange={(e) => setVelocita(Number(e.target.value))}
-          >
-            {VELOCITA.map(v => <option key={v} value={v}>{v}×</option>)}
-          </select>
-        </div>
+        <div className="secondari">
+          <div className="fps">
+            velocità
+            <select
+              className="s"
+              value={velocita}
+              onChange={(e) => setVelocita(Number(e.target.value))}
+            >
+              {VELOCITA.map(v => <option key={v} value={v}>{v}×</option>)}
+            </select>
+          </div>
 
-        <div className="fps">
-          fps
-          <input
-            className="i piccolo num"
-            type="number"
-            min="1"
-            max="480"
-            value={fps}
-            onChange={(e) => onFps(Number(e.target.value) || 60)}
-          />
+          <div className="fps">
+            fps
+            <input
+              className="i piccolo num"
+              type="number"
+              min="1"
+              max="480"
+              value={fps}
+              onChange={(e) => onFps(Number(e.target.value) || 60)}
+            />
+          </div>
         </div>
 
         <div className="taglio-comandi">
@@ -201,9 +205,6 @@ export default function Player({
           )}
         </div>
 
-        <div className="spinta">
-          <button className="b" onClick={onApri}>Cambia video</button>
-        </div>
       </div>
     </>
   )

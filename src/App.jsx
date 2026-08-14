@@ -43,6 +43,7 @@ export default function App() {
   const [riquadro, setRiquadro] = useState({ width: 1, height: 1 })
   const [ritaglioAperto, setRitaglioAperto] = useState(false)
   const [guidaAperta, setGuidaAperta] = useState(false)
+  const [menuAperto, setMenuAperto] = useState(false)
   const [promptInstallazione, setPromptInstallazione] = useState(null)
   const [tracciaAttiva, setTracciaAttiva] = useState(null)
   const [inseguendo, setInseguendo] = useState(false)
@@ -69,6 +70,13 @@ export default function App() {
   // Uno strumento armato non deve sopravvivere al cambio di scheda: restava
   // attivo e i clic sul video non producevano niente, senza spiegazione.
   useEffect(() => { setStrumento(null) }, [scheda])
+
+  useEffect(() => {
+    if (!menuAperto) return
+    const chiudi = (e) => { if (!e.target.closest('.azioni')) setMenuAperto(false) }
+    document.addEventListener('pointerdown', chiudi)
+    return () => document.removeEventListener('pointerdown', chiudi)
+  }, [menuAperto])
 
   const messaggio = (testo) => {
     setAvviso(testo)
@@ -825,20 +833,37 @@ export default function App() {
 
         <div className="spinta" />
         {avviso && <span className="titolo-prova" style={{ color: 'var(--menta)' }}>{avviso}</span>}
-        <button
-          className="b"
-          onClick={() => setRitaglioAperto(true)}
-          disabled={!video || (prova.taglio?.inizio || 0) === 0 && prova.taglio?.fine == null}
-          title="Salva solo il pezzo compreso nel taglio come file nuovo"
-        >
-          Ritaglia
-        </button>
-        <button className="b" onClick={() => setGuidaAperta(true)} title="Come si usa">Guida</button>
-        {promptInstallazione && (
-          <button className="b forte" onClick={installa}>Installa</button>
-        )}
-        <button className="b" onClick={carica}>Apri analisi</button>
-        <button className="b" onClick={salva}>Salva analisi</button>
+        <div className="azioni">
+          <button className="b" onClick={() => setGuidaAperta(true)} title="Guida">
+            <span className="lungo">Guida</span><span className="corto">?</span>
+          </button>
+          {promptInstallazione && (
+            <button className="b forte" onClick={installa}>Installa</button>
+          )}
+          <button
+            className="b"
+            onClick={() => setMenuAperto(x => !x)}
+            title="File e ritaglio"
+            aria-expanded={menuAperto}
+          >
+            <span className="lungo">File</span><span className="corto">≡</span>
+          </button>
+          {menuAperto && (
+            <div className="menu-file">
+              <button onClick={() => { setMenuAperto(false); carica() }}>Apri analisi</button>
+              <button onClick={() => { setMenuAperto(false); salva() }}>Salva analisi</button>
+              <button
+                onClick={() => { setMenuAperto(false); setRitaglioAperto(true) }}
+                disabled={!video || ((prova.taglio?.inizio || 0) === 0 && prova.taglio?.fine == null)}
+              >
+                Ritaglia lo spezzone
+              </button>
+              <button onClick={() => { setMenuAperto(false); apri() }}>
+                {video ? 'Cambia video' : 'Apri un video'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="corpo">

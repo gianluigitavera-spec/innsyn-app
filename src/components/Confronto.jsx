@@ -253,11 +253,13 @@ export default function Confronto({ prova, setProva, videoA, onApriA }) {
       </div>
 
       <div className="comandi">
-        <button className="b" onClick={playPausa} disabled={!videoA}>▶ ❚❚</button>
-        <button className="b" onClick={() => passo(-10)} disabled={!videoA}>−10</button>
-        <button className="b" onClick={() => passo(-1)} disabled={!videoA}>−1</button>
-        <button className="b" onClick={() => passo(1)} disabled={!videoA}>+1</button>
-        <button className="b" onClick={() => passo(10)} disabled={!videoA}>+10</button>
+        <div className="trasporto">
+          <button className="b" onClick={playPausa} disabled={!videoA}>▶ ❚❚</button>
+          <button className="b" onClick={() => passo(-10)} disabled={!videoA}>−10</button>
+          <button className="b" onClick={() => passo(-1)} disabled={!videoA}>−1</button>
+          <button className="b" onClick={() => passo(1)} disabled={!videoA}>+1</button>
+          <button className="b" onClick={() => passo(10)} disabled={!videoA}>+10</button>
+        </div>
 
         <div className="orologio">{t.grande}<span className="cent">{t.piccolo}</span></div>
 

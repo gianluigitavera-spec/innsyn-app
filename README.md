@@ -1,4 +1,4 @@
-# InnSyn v0.8.1
+# InnSyn v0.8.2
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
@@ -270,6 +270,27 @@ posto e la scala non è la stessa.
 
 "Esporta il confronto" salva l'immagine affiancata con i disegni e la riga di
 separazione.
+
+## Correzioni della 0.8.2 — il telefono
+
+- **Il contenuto finiva sotto la barra di stato.** L'app dichiarava
+  `viewport-fit=cover` ma non riservava i margini di sicurezza: il logo
+  spariva sotto l'orologio di sistema e la tacca. Ora i margini ci sono, in
+  alto, in basso e ai lati.
+- **La barra andava a capo dove capitava.** Sotto i 760 px è una griglia
+  fissa: logo, titolo, e a destra i due tasti Guida e File. Apri analisi,
+  Salva analisi, Ritaglia e Cambia video sono dentro il menu File.
+- **I selettori** stile, ripresa, distanza e vasca stanno in una striscia che
+  scorre di lato, senza le etichette che rubano spazio.
+- **I cinque tasti di trasporto** ora occupano una riga piena a colonne
+  uguali: col dito bagnato serve un bersaglio prevedibile. Altezza minima
+  42 px.
+- **L'orologio** ha una riga tutta sua ed è il numero più grande dello
+  schermo, come su un tabellone.
+- **Le schede non coprono più i comandi:** restano appiccicate in cima al
+  pannello invece di scivolarci sopra.
+- **Altezza `100dvh`**, così la barra del browser che appare e scompare non
+  taglia più il fondo.
 
 ## Correzioni della 0.7.1
 
