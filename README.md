@@ -1,8 +1,15 @@
-# InnSyn v0.9.0
+# InnSyn v0.9.1
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
 leggero con i tuoi segni.
+
+## Versione
+
+La versione si scrive in un posto solo: `version` di `package.json`.
+`sincronizza_versione.mjs` parte da solo con `npm run dev` e `npm run build`
+(quindi anche su Vercel) e la copia in `src/versione.js`, che l'app mostra
+accanto al logo, e nel nome della cache di `public/sw.js`.
 
 ## Avvio
 
@@ -35,6 +42,13 @@ schermo, pannelli che si aprono solo quando servono.
    verificare, rosso incerta. Tocchi una voce e il video va sul suo
    fotogramma con la misura disegnata. **correggi** ti fa toccare i punti a
    mano; **↺ IA** torna al valore dell'IA.
+
+**● Riprendi** apre direttamente la fotocamera su iPad e iPhone: registri,
+"Usa video", e sei già nel modulo. Da browser la ripresa è a 30 o 60 fps
+(Impostazioni → Fotocamera → Registra video → 1080p a 60 fps): va bene per
+gli angoli sul blocco, meno per stacco e ingresso. Per le misure di volo
+conviene lo Slo-mo a 240 fps della fotocamera, aperto poi dalla Libreria.
+Una clip ripresa tiene la calibrazione della postazione e azzera la posa.
 
 Sul video: trascinare in orizzontale sfoglia i fotogrammi, un tocco con due
 dita (o il tasto S) mostra/nasconde lo scheletro.

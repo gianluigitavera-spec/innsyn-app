@@ -97,14 +97,22 @@ button, input, select, textarea {
 
 .logo {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 0;   /* con lo spazio, "Inn" e "Syn" sembravano due parole */
   font-weight: 650;
   letter-spacing: -0.01em;
   padding-right: 6px;
 }
 
 .logo b { color: var(--ambra); font-weight: 650; }
+.versione {
+  margin-left: 9px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muto);
+  letter-spacing: 0;
+}
 
 .barra .titolo-prova {
   color: var(--muto);
@@ -1092,7 +1100,11 @@ kbd {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; background: #000;
 }
-.tuffo-palco .vuoto { position: absolute; inset: 0; }
+.tuffo-palco .vuoto {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 24px; max-width: none;
+}
 .tuffo-tela { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .tuffo .tondo {
@@ -1106,6 +1118,7 @@ kbd {
   cursor: pointer;
 }
 .tuffo .tondo.on { border-color: var(--ambra); color: var(--ambra); }
+.tuffo .tondo.rec { color: var(--rosso); font-size: 20px; }
 .tuffo .tondo:disabled { opacity: 0.35; }
 
 .tuffo-pillola {

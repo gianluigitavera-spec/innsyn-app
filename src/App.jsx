@@ -9,6 +9,7 @@ import Traccia from './components/Traccia'
 import Confronto from './components/Confronto'
 import Guida from './components/Guida'
 import Tuffo from './components/Tuffo'
+import { VERSIONE } from './versione'
 import {
   provaNuova,
   rigeneraStruttura,
@@ -776,7 +777,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="barra">
-        <div className="logo">Inn<b>Syn</b></div>
+        <div className="logo">Inn<b>Syn</b><span className="versione">v{VERSIONE}</span></div>
 
         <div className="scelte-alto">
           <label>
@@ -1110,6 +1111,7 @@ export default function App() {
           prova={prova}
           setProva={setProva}
           onApri={apri}
+          onFileVideo={daFileVideo}
           onChiudi={() => setTuffoAperto(false)}
           onSalva={salva}
         />

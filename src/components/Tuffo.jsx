@@ -4,6 +4,7 @@ import {
   EVENTI, OSSA, VIRTUALI, LM
 } from '../lib/tuffo'
 import { analizzaPosa, MODELLI } from '../lib/posa'
+import { VERSIONE } from '../versione'
 
 // Modulo Tuffo: video a tutto schermo, pannelli piccoli che si aprono.
 // L'IA propone posa ed eventi, l'allenatore conferma o corregge.
@@ -14,7 +15,7 @@ const NOMI_PUNTI = {
   [LM.cavigliaS]: 'caviglia sinistra', [LM.cavigliaD]: 'caviglia destra'
 }
 
-export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalva }) {
+export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onChiudi, onSalva }) {
   const tuffo = prova.tuffo || tuffoNuovo()
   const aggiorna = useCallback(
     (fn) => setProva(p => ({ ...p, tuffo: fn(p.tuffo || tuffoNuovo()) })),
@@ -25,6 +26,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
   const palcoRef = useRef(null)
   const telaRef = useRef(null)
   const ferma = useRef(false)
+  const camera = useRef(null)
   const gesto = useRef({ puntatori: new Map(), inizio: 0, x0: 0, daF: null, daT: 0, mosso: false, due: false })
 
   const [t, setT] = useState(0)
@@ -140,7 +142,22 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
   const intervallo = () => {
     const tg = prova.taglio || {}
     if (tg.fine != null && tg.fine > (tg.inizio || 0)) return { da: tg.inizio || 0, a: tg.fine }
+    // una clip corta, come quella appena ripresa, si analizza tutta
+    if (durata && durata <= 8) return { da: 0, a: durata }
     return { da: t, a: Math.min(t + 3, durata || t + 3) }
+  }
+
+  // Ripresa: su iPad e iPhone apre direttamente la fotocamera. Il video nuovo
+  // non ha niente a che fare con la posa vecchia: si tiene solo la postazione
+  // (calibrazione e gamba avanti), perché la camera è rimasta lì.
+  const ripreso = (e) => {
+    if (!e.target.files?.[0]) return
+    onFileVideo(e)
+    aggiorna(tf => ({ ...tf, posa: null, eventi: {}, correzioni: {} }))
+    setFocus(null)
+    setPannello('setup')
+    messaggio('Video pronto: controlla gli fps e premi Analizza')
+    e.target.value = ''
   }
 
   const analizza = async () => {
@@ -442,7 +459,10 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
           <div className="vuoto">
             <h2>Modulo Tuffo</h2>
             <p>Apri il video di una partenza ripresa di lato, con la camera ferma.</p>
-            <button className="b forte" onClick={onApri}>Apri un video</button>
+            <div className="riga-scelta" style={{ justifyContent: 'center' }}>
+              <button className="b forte" onClick={() => camera.current?.click()}>● Riprendi</button>
+              <button className="b" onClick={onApri}>Apri un video</button>
+            </div>
           </div>
         )}
         <canvas ref={telaRef} className="tuffo-tela" />
@@ -452,6 +472,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
       <div className="tuffo-pillola">
         <button className="tondo" onClick={onChiudi} title="Torna a InnSyn">←</button>
         <b>Tuffo</b>
+        <span className="versione">v{VERSIONE}</span>
         {posa ? (
           <span className="ia">✦ IA · {posa.fotogrammi.length} fot.{daConfermare ? ` · ${daConfermare} da verificare` : ''}</span>
         ) : (
@@ -461,6 +482,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
       </div>
 
       <div className="tuffo-tasti">
+        <button className="tondo rec" onClick={() => camera.current?.click()} title="Riprendi: apre la fotocamera su iPad e iPhone">●</button>
         <button className={'tondo' + (pannello === 'setup' ? ' on' : '')} onClick={() => setPannello(p => (p === 'setup' ? null : 'setup'))} title="Impostazioni e analisi">⚙</button>
         <button className={'tondo' + (scheletro ? ' on' : '')} onClick={() => setScheletro(x => !x)} title="Scheletro (S, o tocco con due dita)">◎</button>
         <button className={'tondo' + (pannello === 'scheda' ? ' on' : '')} onClick={() => setPannello(p => (p === 'scheda' ? null : 'scheda'))} title="Scheda misure" disabled={!posa}>▤</button>
@@ -519,7 +541,11 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
             {(() => {
               const { da, a } = intervallo()
               return `Analizza da ${da.toFixed(2)} s a ${a.toFixed(2)} s` +
-                (prova.taglio?.fine != null ? ' (il taglio fatto in InnSyn).' : ': porta il video poco prima della posizione di attesa.')
+                (prova.taglio?.fine != null
+                  ? ' (il taglio fatto in InnSyn).'
+                  : durata && durata <= 8
+                    ? ' (la clip intera).'
+                    : ': porta il video poco prima della posizione di attesa.')
             })()}
           </p>
           <button className="b forte largo" onClick={analizza} disabled={!video || analisi.corso}>✦ Analizza il tuffo</button>
@@ -565,6 +591,15 @@ export default function Tuffo({ video, prova, setProva, onApri, onChiudi, onSalv
           )}
         </div>
       )}
+
+      <input
+        ref={camera}
+        type="file"
+        accept="video/*"
+        capture="environment"
+        style={{ display: 'none' }}
+        onChange={ripreso}
+      />
 
       {/* in basso: trasporto e linea degli eventi, si nasconde */}
       <div className={'tuffo-barra' + (barra ? '' : ' chiusa')}>
