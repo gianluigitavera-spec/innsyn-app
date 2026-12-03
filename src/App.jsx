@@ -8,6 +8,7 @@ import Ritaglio from './components/Ritaglio'
 import Traccia from './components/Traccia'
 import Confronto from './components/Confronto'
 import Guida from './components/Guida'
+import Tuffo from './components/Tuffo'
 import {
   provaNuova,
   rigeneraStruttura,
@@ -43,6 +44,7 @@ export default function App() {
   const [riquadro, setRiquadro] = useState({ width: 1, height: 1 })
   const [ritaglioAperto, setRitaglioAperto] = useState(false)
   const [guidaAperta, setGuidaAperta] = useState(false)
+  const [tuffoAperto, setTuffoAperto] = useState(false)
   const [menuAperto, setMenuAperto] = useState(false)
   const [promptInstallazione, setPromptInstallazione] = useState(null)
   const [tracciaAttiva, setTracciaAttiva] = useState(null)
@@ -230,6 +232,7 @@ export default function App() {
         e.target.tagName === 'TEXTAREA' ||
         e.target.tagName === 'SELECT'
       if (dentroUnCampo) return
+      if (tuffoAperto) return   // il modulo Tuffo ha i suoi tasti
 
       const passo = (n) => {
         if (e.shiftKey && spostaAttivo(n)) return
@@ -252,7 +255,7 @@ export default function App() {
     }
     window.addEventListener('keydown', suTasto)
     return () => window.removeEventListener('keydown', suTasto)
-  }, [timbra, spostaAttivo, contaBracciata, rotturaProssima, t, prova.fps])
+  }, [timbra, spostaAttivo, contaBracciata, rotturaProssima, t, prova.fps, tuffoAperto])
 
   // ---- analisi tecnica -------------------------------------------------
 
@@ -834,6 +837,13 @@ export default function App() {
         <div className="spinta" />
         {avviso && <span className="titolo-prova" style={{ color: 'var(--menta)' }}>{avviso}</span>}
         <div className="azioni">
+          <button
+            className="b forte"
+            onClick={() => { videoRef.current?.pause(); setTuffoAperto(true) }}
+            title="Analisi della partenza con l'IA"
+          >
+            ✦ Tuffo
+          </button>
           <button className="b" onClick={() => setGuidaAperta(true)} title="Guida">
             <span className="lungo">Guida</span><span className="corto">?</span>
           </button>
@@ -1091,6 +1101,17 @@ export default function App() {
           onChiudi={() => setGuidaAperta(false)}
           promptInstallazione={promptInstallazione}
           onInstalla={installa}
+        />
+      )}
+
+      {tuffoAperto && (
+        <Tuffo
+          video={video}
+          prova={prova}
+          setProva={setProva}
+          onApri={apri}
+          onChiudi={() => setTuffoAperto(false)}
+          onSalva={salva}
         />
       )}
 

@@ -1,4 +1,4 @@
-# InnSyn v0.8.2
+# InnSyn v0.9.0
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
@@ -17,6 +17,36 @@ versione non tocca Supabase.
 
 **Il fatto che l'app stia su Vercel non significa che i video ci finiscano
 sopra.** Su Vercel c'è solo il codice. I file restano sul tuo disco.
+
+## Modulo Tuffo (v0.9)
+
+Il bottone **✦ Tuffo** in alto apre l'analisi della partenza: video a tutto
+schermo, pannelli che si aprono solo quando servono.
+
+1. **⚙ Impostazioni** — atleta, gamba avanti, fps, calibrazione (due tocchi:
+   bordo vasca a pelo d'acqua, poi il segno a distanza nota, di solito i 5 m),
+   poi **✦ Analizza il tuffo**. Se in InnSyn hai fatto il taglio, analizza
+   quello; altrimenti 3 secondi da dove si trova il video.
+2. L'IA (MediaPipe Pose, gira nel browser) trova i punti del corpo in ogni
+   fotogramma e propone quattro eventi: posizione, stacco, ingresso mani,
+   ingresso anche (✦ = proposto dall'IA, ✓ = confermato da te). Per
+   spostarne uno: vai sul fotogramma giusto, scegli l'evento, premi **qui**.
+3. **▤ Scheda** — le misure, con un pallino: verde affidabile, ambra da
+   verificare, rosso incerta. Tocchi una voce e il video va sul suo
+   fotogramma con la misura disegnata. **correggi** ti fa toccare i punti a
+   mano; **↺ IA** torna al valore dell'IA.
+
+Sul video: trascinare in orizzontale sfoglia i fotogrammi, un tocco con due
+dita (o il tasto S) mostra/nasconde lo scheletro.
+
+Al primo uso servono la rete e qualche secondo: si scaricano il motore
+(da jsdelivr) e il modello (~9 MB, da Google). Poi restano in cache. Il video
+non esce mai dal dispositivo.
+
+**Limiti dichiarati.** Misure 2D sul piano della camera. Il centro di massa è
+approssimato con le anche. Non ci sono ancora i tempi legati al segnale di
+partenza (reazione, tempo sul blocco). La parabola delle anche si controlla da
+sola: se "cade" con una g lontana da 9,8 m/s², l'app lo dice.
 
 ## Guida in-app
 

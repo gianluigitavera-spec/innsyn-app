@@ -1075,3 +1075,178 @@ kbd {
   .comandi .orologio { width: 100%; text-align: center; }
   .comandi .fps.num { display: none; }
 }
+
+/* ---------- modulo Tuffo: video a tutto schermo, pannelli che si aprono ---------- */
+
+.tuffo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.tuffo-palco { position: absolute; inset: 0; }
+.tuffo-palco video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; background: #000;
+}
+.tuffo-palco .vuoto { position: absolute; inset: 0; }
+.tuffo-tela { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.tuffo .tondo {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(11,17,22,0.72);
+  color: var(--testo);
+  font-size: 17px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+.tuffo .tondo.on { border-color: var(--ambra); color: var(--ambra); }
+.tuffo .tondo:disabled { opacity: 0.35; }
+
+.tuffo-pillola {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: calc(10px + env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 26px;
+  background: rgba(11,17,22,0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 13px;
+  max-width: calc(100% - 260px);
+}
+.tuffo-pillola .tondo { width: 34px; height: 34px; font-size: 15px; }
+.tuffo-pillola .ia { color: var(--ambra); white-space: nowrap; }
+.tuffo-pillola .muto { color: var(--muto); }
+.tuffo-pillola .avviso { color: var(--menta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tuffo-tasti {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex; gap: 8px;
+}
+
+.tuffo-istruzione {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(64px + env(safe-area-inset-top));
+  background: var(--ambra); color: #1a1205;
+  padding: 8px 10px 8px 16px; border-radius: 22px;
+  font-weight: 600; font-size: 13.5px;
+  display: flex; gap: 10px; align-items: center;
+  max-width: 92%;
+}
+.tuffo-istruzione button {
+  border: 0; background: rgba(0,0,0,0.18); color: inherit;
+  border-radius: 14px; padding: 4px 10px; cursor: pointer;
+}
+
+.tuffo-analisi {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(360px, 86%);
+  background: rgba(19,29,37,0.94); border: 1px solid var(--line);
+  border-radius: 12px; padding: 16px; text-align: center;
+}
+.tuffo-analisi .fase { margin-bottom: 10px; color: var(--ambra); }
+.tuffo-analisi .avanzamento { margin-bottom: 12px; }
+
+.tuffo-pannello {
+  position: absolute;
+  top: calc(62px + env(safe-area-inset-top));
+  bottom: 130px;
+  width: min(320px, 88%);
+  overflow-y: auto;
+  background: rgba(19,29,37,0.93);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 14px 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.tuffo-pannello.sx { left: calc(10px + env(safe-area-inset-left)); }
+.tuffo-pannello.dx { right: calc(10px + env(safe-area-inset-right)); }
+.tuffo-pannello h3 {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muto); margin: 14px 0 6px;
+}
+.tuffo-pannello .i { width: 100%; }
+.tuffo-pannello .i.piccolo { width: 70px; }
+.tuffo-pannello .nota { font-size: 12.5px; color: var(--muto); line-height: 1.45; margin: 6px 0; }
+.tuffo-pannello .nota.attenzione { color: var(--ambra); }
+.tuffo-pannello .largo { width: 100%; margin-top: 4px; }
+
+.riga-scelta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.riga-scelta > span { color: var(--muto); font-size: 12.5px; }
+.riga-scelta button {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--testo);
+  border-radius: 6px; padding: 7px 11px; cursor: pointer;
+}
+.riga-scelta button.on { border-color: var(--ambra); color: var(--ambra); }
+
+.voce {
+  display: grid; grid-template-columns: 12px 1fr auto auto;
+  align-items: center; gap: 8px;
+  padding: 8px 6px; border-radius: 6px; cursor: pointer;
+}
+.voce:hover, .voce.on { background: var(--surface-2); }
+.voce .nome { font-size: 13px; }
+.voce .valore { font-size: 15px; font-weight: 600; }
+.voce .valore small { font-size: 11px; color: var(--muto); margin-left: 2px; font-weight: 400; }
+.voce button {
+  border: 1px solid var(--line); background: transparent; color: var(--muto);
+  border-radius: 5px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+}
+.voce .punto { width: 9px; height: 9px; border-radius: 50%; background: #4a5c68; }
+.voce .punto.buona { background: var(--menta); }
+.voce .punto.verifica { background: var(--ambra); }
+.voce .punto.incerta { background: var(--rosso); }
+
+.tuffo-barra {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 18px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  background: linear-gradient(transparent, rgba(11,17,22,0.92) 30%);
+}
+.tuffo-barra.chiusa { background: none; padding-top: 0; }
+.maniglia-barra {
+  position: absolute; left: 50%; top: -14px; transform: translateX(-50%);
+  width: 54px; height: 24px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(11,17,22,0.8); color: var(--muto);
+  cursor: pointer;
+}
+.tuffo-barra.chiusa .maniglia-barra { top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); }
+
+.tuffo-barra .linea {
+  position: relative; height: 22px; margin-bottom: 8px;
+  background: rgba(43,163,199,0.18); border-radius: 4px; cursor: pointer;
+}
+.tuffo-barra .analizzato { position: absolute; top: 0; bottom: 0; background: rgba(245,165,36,0.18); }
+.tuffo-barra .testina { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--testo); }
+.tacca-ev { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--menta); }
+.tacca-ev.auto { background: var(--ambra); }
+.tacca-ev.sel { box-shadow: 0 0 0 2px var(--testo); }
+
+.comandi-tuffo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.comandi-tuffo .b { min-width: 44px; min-height: 40px; }
+.orologio-piccolo { color: var(--muto); font-size: 12.5px; margin: 0 6px; }
+.comandi-tuffo .eventi { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.comandi-tuffo .eventi button {
+  border: 1px solid var(--line); background: var(--surface); color: var(--testo);
+  border-radius: 18px; padding: 8px 11px; font-size: 12.5px; cursor: pointer;
+}
+.comandi-tuffo .eventi button.on { border-color: var(--ambra); color: var(--ambra); }
+.comandi-tuffo .eventi button.forte { background: var(--ambra); color: #1a1205; border-color: var(--ambra); font-weight: 700; }
+.comandi-tuffo .eventi button:disabled { opacity: 0.4; }
+
+@media (max-width: 760px) {
+  .tuffo-pillola { max-width: calc(100% - 200px); }
+  .tuffo .tondo { width: 38px; height: 38px; }
+  .tuffo-tasti { gap: 5px; }
+  .comandi-tuffo .eventi { margin-left: 0; width: 100%; }
+  .tuffo-pannello { bottom: 200px; }
+}
