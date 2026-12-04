@@ -141,6 +141,12 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
 
   const intervallo = () => {
     const tg = prova.taglio || {}
+    // toccato l'atleta: si parte da lì, perché è lì che l'IA sa chi seguire
+    if (tuffo.atleta) {
+      const da = tuffo.atleta.t
+      const fine = tg.fine != null && tg.fine > da ? tg.fine : da + 4
+      return { da, a: Math.min(fine, durata || fine) }
+    }
     if (tg.fine != null && tg.fine > (tg.inizio || 0)) return { da: tg.inizio || 0, a: tg.fine }
     // una clip corta, come quella appena ripresa, si analizza tutta
     if (durata && durata <= 8) return { da: 0, a: durata }
@@ -153,7 +159,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
   const ripreso = (e) => {
     if (!e.target.files?.[0]) return
     onFileVideo(e)
-    aggiorna(tf => ({ ...tf, posa: null, eventi: {}, correzioni: {} }))
+    aggiorna(tf => ({ ...tf, posa: null, eventi: {}, correzioni: {}, atleta: null }))
     setFocus(null)
     setPannello('setup')
     messaggio('Video pronto: controlla gli fps e premi Analizza')
@@ -173,6 +179,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
         fps: prova.fps || 60,
         da,
         a,
+        seme: tuffo.atleta?.punto,
         modello,
         onAvanzamento: (x) => setAnalisi(s => ({ ...s, avanz: x })),
         onFase: (f) => setAnalisi(s => ({ ...s, fase: f })),
@@ -221,7 +228,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
     [tuffo, posa, dim]
   )
   const daConfermare = scheda
-    ? scheda.voci.filter(v => ['verifica', 'incerta'].includes(affidabilita(v.vis))).length
+    ? scheda.voci.filter(v => v.valore != null && ['verifica', 'incerta'].includes(affidabilita(v.vis))).length
     : 0
 
   // ---- tocchi sul video ------------------------------------------------------
@@ -236,6 +243,13 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
   const tocco = (e) => {
     if (!strumento) return false
     const p = aVideo(e)
+    if (strumento.tipo === 'atleta') {
+      aggiorna(tf => ({ ...tf, atleta: { punto: p, t } }))
+      setStrumento(null)
+      setPannello('setup')
+      messaggio('Atleta scelto: l\'analisi parte da questo fotogramma')
+      return true
+    }
     if (strumento.tipo === 'calibra') {
       if (strumento.passo === 0) {
         setStrumento({ tipo: 'calibra', passo: 1, bordo: p })
@@ -334,6 +348,10 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
       puntino(g, sx(C), sy(C), '#2ba3c7', `${cal.metri} m`)
     }
     if (bordo) puntino(g, sx(daNorm(bordo)), sy(daNorm(bordo)), '#2ba3c7', 'bordo')
+    if (tuffo.atleta && !posa) {
+      const p = daNorm(tuffo.atleta.punto)
+      puntino(g, sx(p), sy(p), '#f5a524', 'atleta')
+    }
 
     if (!posa) return
     const L = creaLettore(tuffo, dim.vw, dim.vh)
@@ -429,7 +447,9 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
 
   // ---- interfaccia -----------------------------------------------------------
 
-  const testoStrumento = strumento?.tipo === 'calibra'
+  const testoStrumento = strumento?.tipo === 'atleta'
+    ? 'Tocca l\'atleta sul blocco (sul tronco)'
+    : strumento?.tipo === 'calibra'
     ? (strumento.passo === 0
         ? 'Tocca il bordo vasca, a pelo d\'acqua'
         : `Tocca il segno dei ${tuffo.calibrazione?.metri || 5} m a pelo d'acqua, sulla linea della corsia dell'atleta`)
@@ -517,6 +537,15 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
             ))}
           </div>
 
+          <h3>Chi analizzare</h3>
+          <p className="nota">In vasca ci sono altre persone: porta il video sull'atleta fermo sul blocco e toccalo. L'IA segue lui da lì.</p>
+          <div className="riga-scelta">
+            <button className={strumento?.tipo === 'atleta' ? 'on' : ''} onClick={() => { setStrumento({ tipo: 'atleta' }); setPannello(null) }} disabled={!video}>
+              {tuffo.atleta ? 'Cambia atleta' : 'Tocca l\'atleta'}
+            </button>
+            <span>{tuffo.atleta ? `✓ a ${tuffo.atleta.t.toFixed(2)} s` : 'non scelto'}</span>
+          </div>
+
           <h3>Calibrazione</h3>
           <p className="nota">Due tocchi: bordo vasca a pelo d'acqua, poi il segno a distanza nota. Basta una volta per postazione.</p>
           <div className="riga-scelta">
@@ -541,8 +570,10 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
             {(() => {
               const { da, a } = intervallo()
               return `Analizza da ${da.toFixed(2)} s a ${a.toFixed(2)} s` +
-                (prova.taglio?.fine != null
-                  ? ' (il taglio fatto in InnSyn).'
+                (tuffo.atleta
+                  ? ' (dal fotogramma dove hai toccato l\'atleta).'
+                  : prova.taglio?.fine != null
+                    ? ' (il taglio fatto in InnSyn).'
                   : durata && durata <= 8
                     ? ' (la clip intera).'
                     : ': porta il video poco prima della posizione di attesa.')
@@ -563,7 +594,7 @@ export default function Tuffo({ video, prova, setProva, onApri, onFileVideo, onC
             <div key={gr}>
               <h3>{gr}</h3>
               {scheda.voci.filter(v => v.gruppo === gr).map(v => {
-                const aff = affidabilita(v.vis)
+                const aff = v.valore == null ? 'manca' : affidabilita(v.vis)
                 const manuale = v.correggi?.some(k => tuffo.correzioni?.[v.i]?.[k])
                 return (
                   <div key={v.id} className={'voce' + (focus === v.id ? ' on' : '')} onClick={() => { setFocus(v.id); vaiFotogramma(v.i) }}>

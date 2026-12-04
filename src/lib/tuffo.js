@@ -56,6 +56,7 @@ export function tuffoNuovo() {
     versione: 1,
     gambaAvanti: 'D',
     calibrazione: { bordo: null, cinque: null, metri: 5 },
+    atleta: null,        // { punto: [x, y], t } — dove l'allenatore ha toccato l'atleta
     posa: null,          // { fps, da, a, modello, fotogrammi: [{ t, p: [x,y,v ×33] | null }] }
     eventi: {},          // id -> { i: indice fotogramma, auto: bool }
     correzioni: {}       // "i" -> { chiave: [x, y] }   chiave = indice LM o S/A/H/M
@@ -357,6 +358,44 @@ export function calcolaScheda(tuffo, W, H) {
 
   const voce = (o) => voci.push({ unita: '', valore: null, vis: null, ...o })
 
+  // --- controlli sulla ripresa, prima delle misure
+  if (L.n) {
+    const trovati = L.fotogrammi.filter(f => f.p).length
+    if (trovati / L.n < 0.7) {
+      avvisi.push(
+        `L'IA ha seguito l'atleta solo in ${trovati} fotogrammi su ${L.n}. ` +
+        'Di solito vuol dire atleta piccolo nell\'inquadratura, coperto da altre persone o fuori campo.'
+      )
+    }
+  }
+  if (!ev.posizione) avvisi.push('Posizione sul blocco non trovata: portati sul fotogramma giusto e premi "qui".')
+  else if (!ev.stacco) avvisi.push('Stacco non trovato: l\'IA non vede il piede lasciare il blocco. Segnalo a mano con "qui".')
+  if (!rif.calibrato) avvisi.push('Senza calibrazione mancano ingressi, distanze e velocità: restano gli angoli.')
+
+  // Vista laterale? Di profilo le due spalle quasi si sovrappongono; di tre
+  // quarti o di fronte si allargano. Con la camera di sbieco gli angoli nel
+  // piano dell'immagine NON sono gli angoli veri del corpo.
+  let fattoreVista = 1
+  const iV = ev.posizione?.i
+  if (iV != null) {
+    const s1 = L.punto(iV, LM.spallaS)
+    const s2 = L.punto(iV, LM.spallaD)
+    const S = L.punto(iV, 'S')
+    const A = L.punto(iV, 'A')
+    if (s1 && s2 && S && A) {
+      const tronco = Math.hypot(S.x - A.x, S.y - A.y)
+      const larghezza = Math.hypot(s1.x - s2.x, s1.y - s2.y)
+      if (tronco > 0 && larghezza / tronco > 0.5) {
+        fattoreVista = 0.45
+        avvisi.push(
+          'La ripresa non sembra di lato: le spalle si vedono larghe. Gli angoli misurati ' +
+          'sull\'immagine sono deformati e non vanno confrontati con altre prove. ' +
+          'Serve la camera perpendicolare alla corsia, con l\'atleta di profilo.'
+        )
+      }
+    }
+  }
+
   // --- posizione sul blocco
   const iP = ev.posizione?.i
   let anteriore = null
@@ -545,6 +584,11 @@ export function calcolaScheda(tuffo, W, H) {
     }
   }
 
+  if (fattoreVista < 1) {
+    for (const v of voci) {
+      if (v.unita === '°' && v.vis != null) v.vis = Math.min(v.vis, fattoreVista)
+    }
+  }
   return { voci, avvisi, volo, rif, anteriore }
 }
 

@@ -1,4 +1,4 @@
-# InnSyn v0.9.1
+# InnSyn v0.9.2
 
 Race analysis del nuoto a partire dal video. Il video resta sul tuo
 dispositivo: InnSyn ne legge i fotogrammi e salva solo un file `.json`
@@ -30,6 +30,9 @@ sopra.** Su Vercel c'è solo il codice. I file restano sul tuo disco.
 Il bottone **✦ Tuffo** in alto apre l'analisi della partenza: video a tutto
 schermo, pannelli che si aprono solo quando servono.
 
+0. **Chi analizzare** — porta il video sull'atleta fermo sul blocco e
+   **toccalo**: l'IA segue solo lui (ritaglio che lo insegue), le persone
+   sui blocchi accanto restano fuori. L'analisi parte da quel fotogramma.
 1. **⚙ Impostazioni** — atleta, gamba avanti, fps, calibrazione (due tocchi:
    bordo vasca a pelo d'acqua, poi il segno a distanza nota, di solito i 5 m),
    poi **✦ Analizza il tuffo**. Se in InnSyn hai fatto il taglio, analizza

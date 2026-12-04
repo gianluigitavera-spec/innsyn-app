@@ -3,7 +3,7 @@
 // anche senza rete, a bordo vasca. I video non passano di qui: sono file
 // locali, non richieste di rete.
 
-const CACHE = 'innsyn-v0.9.1'
+const CACHE = 'innsyn-v0.9.2'
 const GUSCIO = ['/', '/index.html', '/manifest.webmanifest',
   '/icona-192.png', '/icona-512.png', '/apple-touch-icon.png']
 
